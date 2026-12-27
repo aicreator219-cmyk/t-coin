@@ -7,32 +7,39 @@
 <style>
 :root{--sand:#F7F5EF;--maroon:#521C32;--maroon2:#8B5267;--grey:#EAE7E1;--green:#188B59;--red:#D94A50}
 *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif}
-body{background:var(--sand);color:#2b1a21;max-width:760px;margin:0 auto;padding:18px 14px 60px}
+body{background:var(--sand);color:#2b1a21;max-width:820px;margin:0 auto;padding:18px 14px 60px}
 h1{color:var(--maroon);letter-spacing:2px;font-size:26px;margin-bottom:4px}
 h2{color:var(--maroon);font-size:17px;margin-bottom:12px}
+h3{color:var(--maroon);font-size:14px;margin:16px 0 8px}
 .card{background:#fff;border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 4px 16px rgba(82,28,50,.07)}
-input{width:100%;padding:13px;border:1.5px solid var(--grey);border-radius:12px;font-size:16px;margin-bottom:10px}
+input,textarea,select{width:100%;padding:13px;border:1.5px solid var(--grey);border-radius:12px;font-size:16px;margin-bottom:10px;background:#fff}
 button{border:0;border-radius:12px;padding:11px 16px;font-weight:700;cursor:pointer;background:var(--maroon);color:#fff}
 button.ghost{background:var(--grey);color:var(--maroon)}
 button.green{background:var(--green)}button.red{background:var(--red)}
 .row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px}
 .stat{background:var(--sand);border-radius:14px;padding:14px;text-align:center}
-.stat b{font-size:24px;color:var(--maroon);display:block}
-.stat span{font-size:12px;color:var(--maroon2);text-transform:uppercase;letter-spacing:.5px}
+.stat b{font-size:23px;color:var(--maroon);display:block;word-break:break-all}
+.stat span{font-size:11px;color:var(--maroon2);text-transform:uppercase;letter-spacing:.5px}
 .list>div{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--grey);font-size:14px;flex-wrap:wrap}
 .list>div:last-child{border:0}
 .muted{color:#8a7a80;font-size:13px}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
-.tabs button{background:#fff;color:var(--maroon);border:1.5px solid var(--grey)}
+.tabs button{background:#fff;color:var(--maroon);border:1.5px solid var(--grey);position:relative}
 .tabs button.on{background:var(--maroon);color:#fff}
+.badge{background:var(--red);color:#fff;border-radius:20px;font-size:11px;padding:1px 7px;margin-left:5px;vertical-align:top}
 .chat{height:40vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
 .msg{max-width:78%;padding:10px 14px;border-radius:16px;font-size:14px}
 .msg.me{align-self:flex-end;background:var(--maroon);color:#fff}
 .msg.them{align-self:flex-start;background:var(--grey)}
 .hidden{display:none!important}
-.toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--maroon);color:#fff;padding:11px 20px;border-radius:30px;font-size:14px;font-weight:600;display:none;z-index:50}
+.toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--maroon);color:#fff;padding:11px 20px;border-radius:30px;font-size:14px;font-weight:600;display:none;z-index:50;max-width:92vw;text-align:center}
 .small{padding:7px 12px;font-size:13px}
+textarea{min-height:84px;resize:vertical}
+.pill{display:inline-block;padding:2px 10px;border-radius:20px;font-size:12px;font-weight:700}
+.pill.big{background:#f3e2ea;color:var(--maroon)}.pill.smallp{background:var(--grey);color:#555}
+.pill.pend{background:#fff3d6;color:#8a6d00}.pill.ok{background:#dff3e8;color:var(--green)}.pill.no{background:#fbe3e4;color:var(--red)}
+canvas{width:100%;height:auto;display:block}
 </style>
 </head>
 <body>
@@ -55,21 +62,45 @@ button.green{background:var(--green)}button.red{background:var(--red)}
   <div class="tabs">
     <button data-tab="dash" class="on">Dashboard</button>
     <button data-tab="users">Users</button>
-    <button data-tab="requests">Requests</button>
-    <button data-tab="chat">Support Chat</button>
+    <button data-tab="requests">Requests<span class="badge hidden" id="reqBadge"></span></button>
+    <button data-tab="chat">Support<span class="badge hidden" id="chatBadge"></span></button>
+    <button data-tab="game">Game</button>
+    <button data-tab="more">More</button>
   </div>
 
   <section id="tab-dash">
     <div class="card"><h2>Overview</h2><div class="stats" id="stats"></div></div>
+    <div class="card"><h2>Last 7 Days</h2>
+      <h3>Bets per Day</h3><canvas id="chartBets" width="700" height="220"></canvas>
+      <h3>New Users per Day</h3><canvas id="chartUsers" width="700" height="220"></canvas>
+    </div>
     <div class="card"><h2>Current Round</h2><div class="list" id="roundInfo"></div>
       <p class="muted" style="margin-top:10px">Results are fair and locked before each round starts. Admin cannot change results.</p></div>
+    <div class="card"><h2>Add Coin Message for All Users</h2>
+      <p class="muted" style="margin-bottom:10px">This message shows at the top of the Add Coin section for every user. Leave it empty and save to hide it.</p>
+      <textarea id="announceText" maxlength="500" placeholder="Write a message for all users..."></textarea>
+      <div class="row"><button id="announceSave">Save Message</button><button class="ghost" id="announceClear">Clear Message</button></div>
+    </div>
   </section>
 
   <section id="tab-users" class="hidden">
     <div class="card">
       <h2>Users</h2>
-      <input id="userSearch" placeholder="Search by User ID or username">
+      <div class="row">
+        <input id="userSearch" placeholder="Search by User ID, mobile, email or username" style="flex:2">
+        <select id="userSort" style="flex:1">
+          <option value="newest">Newest first</option>
+          <option value="balance">Highest balance</option>
+          <option value="wins">Most wins</option>
+        </select>
+      </div>
       <div class="list" id="userList"></div>
+    </div>
+    <div class="card hidden" id="userDetailCard">
+      <h2 id="udTitle">User Detail</h2>
+      <div class="stats" id="udStats"></div>
+      <h3>Recent Bets</h3><div class="list" id="udBets"></div>
+      <h3>Recent Transactions</h3><div class="list" id="udTx"></div>
     </div>
   </section>
 
@@ -88,11 +119,31 @@ button.green{background:var(--green)}button.red{background:var(--red)}
       </div>
     </div>
   </section>
+
+  <section id="tab-game" class="hidden">
+    <div class="card"><h2>Game Control</h2>
+      <p class="muted" id="pauseState" style="margin-bottom:12px"></p>
+      <button class="red" id="pauseBtn" style="width:100%"></button>
+      <p class="muted" style="margin-top:10px">Pause only stops new bets and shows maintenance to users. Results stay fair and cannot be changed.</p>
+    </div>
+    <div class="card"><h2>Round History</h2><div class="list" id="roundList"></div></div>
+  </section>
+
+  <section id="tab-more" class="hidden">
+    <div class="card"><h2>Leaderboard (Top 20)</h2><div class="list" id="lbList"></div></div>
+    <div class="card"><h2>Data Export</h2>
+      <div class="row">
+        <button id="expUsers">Download Users CSV</button>
+        <button class="ghost" id="expTx">Download Transactions CSV</button>
+      </div>
+    </div>
+    <div class="card"><h2>Admin Activity Log</h2><div class="list" id="logList"></div></div>
+  </section>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
-let chatUserId = null;
+let chatUserId = null, gamePaused = false;
 function toast(m){ const t=$('toast'); t.textContent=m; t.style.display='block'; setTimeout(()=>t.style.display='none',3000); }
 async function api(path, opts){
   const r = await fetch(path, Object.assign({headers:{'Content-Type':'application/json'}}, opts||{}));
@@ -101,7 +152,8 @@ async function api(path, opts){
   return d;
 }
 const post = (p,b) => api(p,{method:'POST',body:JSON.stringify(b||{})});
-const esc = s => String(s).replace(/</g,'&lt;');
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const when = t => new Date(t).toLocaleString();
 
 $('loginBtn').onclick = async () => {
   try { await post('/api/admin/login', {password:$('adminPass').value}); showPanel(); }
@@ -112,26 +164,61 @@ $('logoutBtn').onclick = async () => { await post('/api/admin/logout'); location
 
 function showPanel(){
   $('loginView').classList.add('hidden'); $('panelView').classList.remove('hidden');
-  loadStats(); loadUsers(); loadRequests(); loadThreads();
+  loadStats(); loadUsers(); loadRequests(); loadThreads(); loadAnnouncement(); loadGame(); loadMore();
 }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on'));
   b.classList.add('on');
-  ['dash','users','requests','chat'].forEach(t =>
+  ['dash','users','requests','chat','game','more'].forEach(t =>
     $('tab-'+t).classList.toggle('hidden', t !== b.dataset.tab));
-  if(b.dataset.tab==='dash') loadStats();
+  if(b.dataset.tab==='dash'){ loadStats(); }
   if(b.dataset.tab==='users') loadUsers();
   if(b.dataset.tab==='requests') loadRequests();
   if(b.dataset.tab==='chat') loadThreads();
+  if(b.dataset.tab==='game') loadGame();
+  if(b.dataset.tab==='more') loadMore();
 });
 
+async function loadAnnouncement(){
+  try { const d = await api('/api/admin/announcement'); $('announceText').value = d.message || ''; } catch(e){}
+}
+$('announceSave').onclick = async () => {
+  try { await post('/api/admin/announcement', {message:$('announceText').value}); toast('Message saved. All users can see it now.'); }
+  catch(e){ toast(e.message); }
+};
+$('announceClear').onclick = async () => {
+  try { await post('/api/admin/announcement', {message:''}); $('announceText').value=''; toast('Message cleared.'); }
+  catch(e){ toast(e.message); }
+};
+
+function drawChart(cv, days, key, color){
+  const c = $(cv), ctx = c.getContext('2d');
+  const W = c.width, H = c.height, pad = 34, bw = (W - pad*2) / days.length;
+  const max = Math.max(1, ...days.map(d => d[key]));
+  ctx.clearRect(0,0,W,H);
+  days.forEach((d,i) => {
+    const h = (H - 70) * d[key] / max, x = pad + i*bw + 8, y = H - 40 - h;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    if(ctx.roundRect) ctx.roundRect(x, y, bw-16, Math.max(h,2), 6); else ctx.rect(x, y, bw-16, Math.max(h,2));
+    ctx.fill();
+    ctx.fillStyle = '#521C32'; ctx.font = 'bold 15px Arial'; ctx.textAlign = 'center';
+    ctx.fillText(d[key], x + (bw-16)/2, y - 6);
+    ctx.fillStyle = '#8a7a80'; ctx.font = '13px Arial';
+    ctx.fillText(d.label, x + (bw-16)/2, H - 14);
+  });
+}
 async function loadStats(){
   try {
     const s = await api('/api/admin/stats');
+    gamePaused = !!s.gamePaused; renderPause();
     $('stats').innerHTML =
-      [['Total Users',s.totalUsers],['Active Users',s.activeUsers],['Suspended',s.suspendedUsers],
-       ['Coins in Circulation',s.coinsInCirculation],['Pending Requests',s.pendingRequests],
-       ['Unread Messages',s.unreadMessages],['Total Bets',s.totalBets]]
+      [['Total Users',s.totalUsers],['New Users Today',s.newUsersToday],
+       ['Coins in Wallets',s.totalCoinsInWallets],['Rounds Today',s.roundsToday],
+       ['Total Bets',s.totalBets],['Total Bet Amount',s.totalBetAmount],
+       ['Bet Amount Today',s.betAmountToday],['Pending Requests',s.pendingRequests],
+       ['Unread Messages',s.unreadMessages],['Suspended',s.suspendedUsers],
+       ['Game', s.gamePaused ? 'PAUSED' : 'LIVE']]
       .map(x=>'<div class="stat"><b>'+x[1]+'</b><span>'+x[0]+'</span></div>').join('');
     $('roundInfo').innerHTML =
       '<div><span>Round</span><strong>#'+s.currentRound.id+'</strong></div>'+
@@ -139,17 +226,25 @@ async function loadStats(){
       '<div><span>Bets This Round</span><strong>'+s.currentRoundBets.count+'</strong></div>'+
       '<div><span>Coins on BIG / SMALL</span><strong>'+s.currentRoundBets.big+' / '+s.currentRoundBets.small+'</strong></div>'+
       '<div><span>Last Results</span><strong>'+s.lastResults.map(r=>r.result).join(', ')+'</strong></div>';
+    const rb = $('reqBadge'), cb = $('chatBadge');
+    rb.textContent = s.pendingRequests; rb.classList.toggle('hidden', !s.pendingRequests);
+    cb.textContent = s.unreadMessages; cb.classList.toggle('hidden', !s.unreadMessages);
+    const ch = await api('/api/admin/charts');
+    drawChart('chartBets', ch.days, 'bets', '#521C32');
+    drawChart('chartUsers', ch.days, 'newUsers', '#8B5267');
   } catch(e){ toast(e.message); }
 }
 
 async function loadUsers(){
   try {
     const q = encodeURIComponent($('userSearch').value || '');
-    const d = await api('/api/admin/users?q=' + q);
+    const d = await api('/api/admin/users?q=' + q + '&sort=' + $('userSort').value);
     $('userList').innerHTML = d.users.length ? d.users.map(u =>
       '<div><span><strong>'+esc(u.username)+'</strong> ('+u.id+')<br>'+
-      '<span class="muted">'+u.balance+' T Coins &middot; '+u.status+' &middot; Rounds '+u.totalRounds+' &middot; Wins '+u.totalWins+'</span></span>'+
+      '<span class="muted">'+(u.contact ? esc(u.contact)+' &middot; ' : '')+u.balance+' T Coins &middot; '+u.status+' &middot; Rounds '+u.totalRounds+
+      ' &middot; Wins '+u.totalWins+' &middot; Joined '+new Date(u.createdAt).toLocaleDateString()+'</span></span>'+
       '<span style="display:flex;gap:6px;flex-wrap:wrap">'+
+      '<button class="small ghost" onclick="userDetail(\''+u.id+'\')">Detail</button>'+
       '<button class="small green" onclick="adjust(\''+u.id+'\',1)">+ Coins</button>'+
       '<button class="small red" onclick="adjust(\''+u.id+'\',-1)">- Coins</button>'+
       '<button class="small ghost" onclick="toggleSuspend(\''+u.id+'\','+(u.status!=='SUSPENDED')+')">'+
@@ -158,6 +253,30 @@ async function loadUsers(){
   } catch(e){ toast(e.message); }
 }
 $('userSearch').addEventListener('input', loadUsers);
+$('userSort').addEventListener('change', loadUsers);
+window.userDetail = async (userId) => {
+  try {
+    const d = await api('/api/admin/user-detail?userId=' + encodeURIComponent(userId));
+    const u = d.user, st = d.stats;
+    $('userDetailCard').classList.remove('hidden');
+    $('udTitle').textContent = u.username + ' (' + u.id + ')' + (u.contact ? ' - ' + u.contact : '') + ' - ' + u.status;
+    $('udStats').innerHTML =
+      [['Balance',u.balance],['Total Bets',st.totalBets],['Bet Amount',st.totalBetAmount],
+       ['Wins',st.wins],['Losses',st.losses],['Total Won',st.totalWon],
+       ['Win Streak',u.winStreak],['Best Streak',u.bestStreak],['Level',u.level]]
+      .map(x=>'<div class="stat"><b>'+x[1]+'</b><span>'+x[0]+'</span></div>').join('');
+    $('udBets').innerHTML = d.bets.length ? d.bets.map(b =>
+      '<div><span>Round #'+b.roundId+' &middot; <span class="pill '+(b.pick==='BIG'?'big':'smallp')+'">'+b.pick+'</span> '+b.amount+' coins<br>'+
+      '<span class="muted">'+when(b.at)+'</span></span>'+
+      '<strong>'+(!b.settled ? 'Pending' : b.won ? '<span style="color:var(--green)">Won +'+b.payout+'</span>' : '<span style="color:var(--red)">Lost</span>')+'</strong></div>').join('')
+      : '<div><span class="muted">No bets yet.</span></div>';
+    $('udTx').innerHTML = d.transactions.length ? d.transactions.map(t =>
+      '<div><span>'+esc(t.description)+'<br><span class="muted">'+t.type+' &middot; '+when(t.at)+'</span></span>'+
+      '<strong style="color:'+(t.amount>=0?'var(--green)':'var(--red)')+'">'+(t.amount>0?'+':'')+t.amount+'</strong></div>').join('')
+      : '<div><span class="muted">No transactions yet.</span></div>';
+    $('userDetailCard').scrollIntoView({behavior:'smooth'});
+  } catch(e){ toast(e.message); }
+};
 window.adjust = async (userId, sign) => {
   const amt = prompt(sign > 0 ? 'How many T Coins to add?' : 'How many T Coins to deduct?');
   if(!amt) return;
@@ -167,7 +286,7 @@ window.adjust = async (userId, sign) => {
   } catch(e){ toast(e.message); }
 };
 window.toggleSuspend = async (userId, suspend) => {
-  try { await post('/api/admin/suspend', {userId, suspend}); loadUsers(); }
+  try { await post('/api/admin/suspend', {userId, suspend}); loadUsers(); loadStats(); }
   catch(e){ toast(e.message); }
 };
 
@@ -175,8 +294,9 @@ async function loadRequests(){
   try {
     const d = await api('/api/admin/requests');
     $('reqList').innerHTML = d.requests.length ? d.requests.map(r =>
-      '<div><span><strong>'+esc(r.username)+'</strong> ('+r.userId+') wants <strong>'+r.amount+' T Coins</strong><br>'+
-      '<span class="muted">'+r.id+' &middot; '+new Date(r.at).toLocaleString()+' &middot; '+r.status+'</span></span>'+
+      '<div><span><strong>'+esc(r.username)+'</strong> ('+r.userId+') wants <strong>'+r.amount+' T Coins</strong> '+
+      '<span class="pill '+(r.status==='PENDING'?'pend':r.status==='APPROVED'?'ok':'no')+'">'+r.status+'</span><br>'+
+      '<span class="muted">'+r.id+' &middot; '+when(r.at)+(r.note?' &middot; Note: '+esc(r.note):'')+'</span></span>'+
       (r.status==='PENDING'
         ? '<span style="display:flex;gap:6px"><button class="small green" onclick="reqAction(\''+r.id+'\',true)">Approve</button>'+
           '<button class="small red" onclick="reqAction(\''+r.id+'\',false)">Reject</button></span>' : '')+
@@ -185,7 +305,8 @@ async function loadRequests(){
   } catch(e){ toast(e.message); }
 }
 window.reqAction = async (requestId, approve) => {
-  try { await post('/api/admin/request-action', {requestId, approve});
+  const note = prompt(approve ? 'Note for user (optional):' : 'Reason / note for user (optional):', '') || '';
+  try { await post('/api/admin/request-action', {requestId, approve, note});
     toast(approve ? 'Approved. Coins added.' : 'Rejected.'); loadRequests(); loadStats();
   } catch(e){ toast(e.message); }
 };
@@ -195,8 +316,8 @@ async function loadThreads(){
     const d = await api('/api/admin/threads');
     $('threadList').innerHTML = d.threads.length ? d.threads.map(t =>
       '<div><span><strong>'+esc(t.username)+'</strong> ('+t.userId+')'+
-      (t.unread?' <strong style="color:var(--red)">'+t.unread+' new</strong>':'')+
-      '<br><span class="muted">'+esc(t.last.slice(0,70))+'</span></span>'+
+      (t.unread?' <span class="badge">'+t.unread+' new</span>':'')+
+      '<br><span class="muted">'+esc(t.last.slice(0,70))+' &middot; '+when(t.at)+'</span></span>'+
       '<button class="small" onclick="openChat(\''+t.userId+'\',\''+esc(t.username)+'\')">Open Chat</button></div>').join('')
       : '<div><span class="muted">No conversations yet.</span></div>';
   } catch(e){ toast(e.message); }
@@ -205,7 +326,7 @@ window.openChat = async (userId, username) => {
   chatUserId = userId;
   $('chatCard').classList.remove('hidden');
   $('chatTitle').textContent = 'Chat with ' + username + ' (' + userId + ')';
-  loadChat();
+  loadChat(); setTimeout(loadThreads, 400);
 };
 async function loadChat(){
   if(!chatUserId) return;
@@ -222,8 +343,53 @@ $('chatSend').onclick = async () => {
   catch(e){ toast(e.message); }
 };
 
+function renderPause(){
+  $('pauseState').textContent = gamePaused
+    ? 'Game is PAUSED (maintenance). Users cannot place bets.'
+    : 'Game is LIVE. Users can place bets.';
+  $('pauseBtn').textContent = gamePaused ? 'Resume Game' : 'Pause Game (Maintenance)';
+  $('pauseBtn').className = gamePaused ? 'green' : 'red';
+  $('pauseBtn').style.width = '100%';
+}
+$('pauseBtn').onclick = async () => {
+  try { const d = await post('/api/admin/game-pause', {paused: !gamePaused});
+    gamePaused = d.gamePaused; renderPause(); loadStats();
+    toast(gamePaused ? 'Game paused. Maintenance is ON.' : 'Game resumed.');
+  } catch(e){ toast(e.message); }
+};
+async function loadGame(){
+  try {
+    const d = await api('/api/admin/rounds');
+    gamePaused = !!d.gamePaused; renderPause();
+    $('roundList').innerHTML = d.rounds.map(r =>
+      '<div><span><strong>Round #'+r.id+'</strong> '+
+      (r.live ? '<span class="pill pend">LIVE</span>'
+              : '<span class="pill '+(r.result==='BIG'?'big':'smallp')+'">'+r.result+'</span>')+
+      '<br><span class="muted">'+when(r.startAt)+' &middot; '+r.totalBets+' bets &middot; '+r.totalAmount+' coins</span></span>'+
+      '<span class="muted" style="text-align:right">BIG '+r.bigAmount+' ('+r.bigCount+')<br>SMALL '+r.smallAmount+' ('+r.smallCount+')</span></div>').join('');
+  } catch(e){ toast(e.message); }
+}
+
+async function loadMore(){
+  try {
+    const lb = await api('/api/admin/leaderboard');
+    $('lbList').innerHTML = lb.leaderboard.length ? lb.leaderboard.map(u =>
+      '<div><span><strong>#'+u.rank+' '+esc(u.username)+'</strong> ('+u.id+')<br>'+
+      '<span class="muted">'+(u.contact ? esc(u.contact)+' &middot; ' : '')+'Wins '+u.totalWins+' / Rounds '+u.totalRounds+' &middot; '+u.status+'</span></span>'+
+      '<strong>'+u.balance+' T Coins</strong></div>').join('')
+      : '<div><span class="muted">No users yet.</span></div>';
+    const lg = await api('/api/admin/log');
+    $('logList').innerHTML = lg.log.length ? lg.log.map(l =>
+      '<div><span><strong>'+esc(l.action)+'</strong><br><span class="muted">'+esc(l.detail)+'</span></span>'+
+      '<span class="muted">'+when(l.at)+'</span></div>').join('')
+      : '<div><span class="muted">No admin actions yet.</span></div>';
+  } catch(e){ toast(e.message); }
+}
+$('expUsers').onclick = () => { location.href = '/api/admin/export-users'; };
+$('expTx').onclick = () => { location.href = '/api/admin/export-transactions'; };
+
 (async () => { try { await api('/api/admin/stats'); showPanel(); } catch(e){} })();
-setInterval(() => { if(!$('panelView').classList.contains('hidden')){ loadStats(); if(chatUserId) loadChat(); } }, 6000);
+setInterval(() => { if(!$('panelView').classList.contains('hidden')){ loadStats(); if(chatUserId) loadChat(); } }, 8000);
 </script>
 </body>
 </html>

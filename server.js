@@ -19,11 +19,14 @@ function loadDb() {
   if (!db || typeof db !== 'object') {
     db = { secret: crypto.randomBytes(32).toString('hex'), nextUser: 1001,
       users: [], transactions: [], requests: [], messages: [],
-      predictions: [], sessions: {}, adminSessions: {} };
+      predictions: [], sessions: {}, adminSessions: {}, announcement: '', adminLog: [], gamePaused: false };
     saveDb();
   }
   for (const k of ['users','transactions','requests','messages','predictions']) db[k] = db[k] || [];
   db.sessions = db.sessions || {}; db.adminSessions = db.adminSessions || {};
+  if (typeof db.announcement !== 'string') db.announcement = '';
+  db.adminLog = db.adminLog || [];
+  if (typeof db.gamePaused !== 'boolean') db.gamePaused = false;
   if (!db.secret) db.secret = crypto.randomBytes(32).toString('hex');
   if (!db.nextUser) db.nextUser = 1001;
 }
@@ -54,6 +57,16 @@ function checkPassword(pw, stored) {
 function safeEqual(a, b) {
   const ba = Buffer.from(String(a)), bb = Buffer.from(String(b));
   return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
+}
+function normalizeContact(raw) {
+  const v = String(raw || '').trim();
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return { type: 'email', value: v.toLowerCase() };
+  let d = v.replace(/[\s\-()]/g, '');
+  if (d.startsWith('+91')) d = d.slice(3);
+  else if (/^91\d{10}$/.test(d)) d = d.slice(2);
+  else if (/^0\d{10}$/.test(d)) d = d.slice(1);
+  if (/^[6-9]\d{9}$/.test(d)) return { type: 'phone', value: d };
+  return null;
 }
 function parseCookies(req) {
   const out = {};
@@ -93,6 +106,20 @@ function addTx(user, amount, type, description) {
 function credit(user, amount, type, description) {
   user.balance += amount;
   return addTx(user, amount, type, description);
+}
+function logAdmin(action, detail) {
+  db.adminLog.unshift({ id: uid('LOG'), action, detail: String(detail || '').slice(0, 300), at: now() });
+  if (db.adminLog.length > 500) db.adminLog = db.adminLog.slice(0, 500);
+}
+function csvCell(v) {
+  const t = String(v === undefined || v === null ? '' : v);
+  return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+}
+function sendCsv(res, filename, rows) {
+  const body = rows.map(r => r.map(csvCell).join(',')).join('\n');
+  res.writeHead(200, { 'Content-Type': 'text/csv',
+    'Content-Disposition': 'attachment; filename="' + filename + '"' });
+  res.end(body);
 }
 
 /* ---------- fair game engine ----------
@@ -174,7 +201,7 @@ function markPlayed(user) {
 }
 function publicUser(u) {
   const streak = playStreak(u);
-  return { id: u.id, username: u.username, balance: u.balance, status: u.status,
+  return { id: u.id, username: u.username, contact: u.contact || '', balance: u.balance, status: u.status,
     createdAt: u.createdAt, totalRounds: u.totalRounds || 0, totalWins: u.totalWins || 0,
     winStreak: u.winStreak || 0, bestStreak: u.bestStreak || 0,
     level: Math.floor((u.xp || 0) / 200) + 1, xp: u.xp || 0,
@@ -193,13 +220,16 @@ async function api(req, res, url) {
   const needAdmin = () => { if (!isAdmin(req)) { sendJson(res, 401, { error: 'Admin login required.' }); return true; } return false; };
 
   if (p === '/api/signup' && req.method === 'POST') {
-    const username = String(body.username || '').trim();
+    const identifier = String(body.contact || body.username || '').trim();
     const password = String(body.password || '');
-    if (username.length < 3) return sendJson(res, 400, { error: 'Username must be at least 3 characters.' });
+    const contact = normalizeContact(identifier);
+    if (!contact) return sendJson(res, 400, { error: 'Enter a valid 10-digit mobile number or a valid email.' });
     if (password.length < 6) return sendJson(res, 400, { error: 'Password must be at least 6 characters.' });
-    if (db.users.some(u => u.username.toLowerCase() === username.toLowerCase()))
-      return sendJson(res, 400, { error: 'This username is already taken.' });
-    const u = { id: 'TC' + (db.nextUser++), username, password: hashPassword(password),
+    if (db.users.some(u => (u.contact && u.contact === contact.value) ||
+        u.username.toLowerCase() === contact.value.toLowerCase()))
+      return sendJson(res, 400, { error: 'An account with this ' + (contact.type === 'phone' ? 'mobile number' : 'email') + ' already exists. Please log in.' });
+    const u = { id: 'TC' + (db.nextUser++), username: contact.value, contact: contact.value,
+      contactType: contact.type, password: hashPassword(password),
       balance: 0, status: 'ACTIVE', createdAt: now(), welcomeBonus: true,
       totalRounds: 0, totalWins: 0, winStreak: 0, bestStreak: 0, xp: 0, playDays: [] };
     db.users.push(u);
@@ -210,9 +240,14 @@ async function api(req, res, url) {
       { 'Set-Cookie': 'tcoin_session=' + token + '; HttpOnly; Path=/; Max-Age=2592000; SameSite=Lax' });
   }
   if (p === '/api/login' && req.method === 'POST') {
-    const u = db.users.find(x => x.username.toLowerCase() === String(body.username || '').trim().toLowerCase());
+    const identifier = String(body.contact || body.username || '').trim();
+    const contact = normalizeContact(identifier);
+    const u = db.users.find(x =>
+      (contact && x.contact && x.contact === contact.value) ||
+      x.username.toLowerCase() === identifier.toLowerCase() ||
+      (contact && x.username.toLowerCase() === contact.value.toLowerCase()));
     if (!u || !checkPassword(String(body.password || ''), u.password))
-      return sendJson(res, 401, { error: 'Wrong username or password.' });
+      return sendJson(res, 401, { error: 'Wrong mobile number/email or password.' });
     if (u.status === 'SUSPENDED') return sendJson(res, 403, { error: 'Your account is suspended.' });
     const token = crypto.randomBytes(24).toString('hex');
     db.sessions[token] = u.id; saveDb();
@@ -235,7 +270,7 @@ async function api(req, res, url) {
 
   if (p === '/api/game') {
     const mine = user ? db.predictions.filter(x => x.userId === user.id && x.roundId === roundInfo().id) : [];
-    return sendJson(res, 200, { round: publicRound(), lastResults: pastResults(10),
+    return sendJson(res, 200, { round: publicRound(), paused: !!db.gamePaused, lastResults: pastResults(10),
       myBets: mine.map(x => ({ pick: x.pick, amount: x.amount })) });
   }
   if (p === '/api/bet' && req.method === 'POST') {
@@ -243,6 +278,7 @@ async function api(req, res, url) {
     const pick = body.pick === 'BIG' || body.pick === 'SMALL' ? body.pick : null;
     const amount = Math.floor(Number(body.amount));
     const r = roundInfo();
+    if (db.gamePaused) return sendJson(res, 400, { error: 'Game is under maintenance. Please try later.' });
     if (!pick) return sendJson(res, 400, { error: 'Choose BIG or SMALL.' });
     if (!amount || amount < 1) return sendJson(res, 400, { error: 'Minimum amount is 1 T Coin.' });
     if (amount > user.balance) return sendJson(res, 400, { error: 'Not enough T Coins in your wallet.' });
@@ -272,6 +308,9 @@ async function api(req, res, url) {
     credit(user, 10, 'FIVE_DAY_BONUS', 'Played 5 days in a row');
     saveDb();
     return sendJson(res, 200, { ok: true, balance: user.balance });
+  }
+  if (p === '/api/announcement') {
+    return sendJson(res, 200, { message: db.announcement || '' });
   }
   if (p === '/api/leaderboard') {
     const top = [...db.users].sort((a, b) => b.balance - a.balance).slice(0, 20)
@@ -322,10 +361,28 @@ async function api(req, res, url) {
   }
   if (p.startsWith('/api/admin/')) {
     if (needAdmin()) return;
+    if (p === '/api/admin/announcement' && req.method === 'GET') {
+      return sendJson(res, 200, { message: db.announcement || '' });
+    }
+    if (p === '/api/admin/announcement' && req.method === 'POST') {
+      db.announcement = String(body.message || '').trim().slice(0, 500);
+      logAdmin('ANNOUNCEMENT', db.announcement ? 'Message set: ' + db.announcement : 'Message cleared');
+      saveDb();
+      return sendJson(res, 200, { ok: true, message: db.announcement });
+    }
     if (p === '/api/admin/stats') {
       const r = roundInfo();
       const roundBets = db.predictions.filter(x => x.roundId === r.id);
+      const today = istDate();
+      const todayBets = db.predictions.filter(x => istDate(x.at) === today);
       return sendJson(res, 200, {
+        gamePaused: !!db.gamePaused,
+        totalCoinsInWallets: db.users.reduce((s, u) => s + u.balance, 0),
+        roundsToday: new Set(todayBets.map(x => x.roundId)).size,
+        betsToday: todayBets.length,
+        totalBetAmount: db.predictions.reduce((s, x) => s + x.amount, 0),
+        betAmountToday: todayBets.reduce((s, x) => s + x.amount, 0),
+        newUsersToday: db.users.filter(u => istDate(u.createdAt) === today).length,
         totalUsers: db.users.length,
         activeUsers: db.users.filter(u => u.status === 'ACTIVE').length,
         suspendedUsers: db.users.filter(u => u.status === 'SUSPENDED').length,
@@ -341,8 +398,12 @@ async function api(req, res, url) {
     }
     if (p === '/api/admin/users') {
       const q = (url.searchParams.get('q') || '').toLowerCase();
-      const list = db.users.filter(u => !q || u.id.toLowerCase().includes(q) || u.username.toLowerCase().includes(q))
-        .map(u => Object.assign(publicUser(u), { welcomeBonus: !!u.welcomeBonus }));
+      const sort = url.searchParams.get('sort') || 'newest';
+      let arr = db.users.filter(u => !q || u.id.toLowerCase().includes(q) || u.username.toLowerCase().includes(q) || (u.contact || '').toLowerCase().includes(q));
+      if (sort === 'balance') arr.sort((a, b) => b.balance - a.balance);
+      else if (sort === 'wins') arr.sort((a, b) => (b.totalWins || 0) - (a.totalWins || 0));
+      else arr.sort((a, b) => b.createdAt - a.createdAt);
+      const list = arr.map(u => Object.assign(publicUser(u), { welcomeBonus: !!u.welcomeBonus }));
       return sendJson(res, 200, { users: list.slice(0, 200) });
     }
     if (p === '/api/admin/adjust' && req.method === 'POST') {
@@ -353,13 +414,16 @@ async function api(req, res, url) {
       if (amount < 0 && u.balance + amount < 0) return sendJson(res, 400, { error: 'User balance is less than that.' });
       credit(u, amount, amount > 0 ? 'ADMIN_CREDIT' : 'ADMIN_DEDUCT',
         String(body.reason || (amount > 0 ? 'Coins added by admin' : 'Coins deducted by admin')).slice(0, 200));
+      logAdmin(amount > 0 ? 'COIN_CREDIT' : 'COIN_DEDUCT',
+        u.username + ' (' + u.id + ') ' + (amount > 0 ? '+' : '') + amount + ' T Coins. New balance ' + u.balance);
       saveDb();
       return sendJson(res, 200, { ok: true, balance: u.balance });
     }
     if (p === '/api/admin/suspend' && req.method === 'POST') {
       const u = db.users.find(x => x.id === body.userId);
       if (!u) return sendJson(res, 404, { error: 'User not found.' });
-      u.status = body.suspend ? 'SUSPENDED' : 'ACTIVE'; saveDb();
+      u.status = body.suspend ? 'SUSPENDED' : 'ACTIVE';
+      logAdmin(body.suspend ? 'SUSPEND' : 'ACTIVATE', u.username + ' (' + u.id + ')'); saveDb();
       return sendJson(res, 200, { ok: true, status: u.status });
     }
     if (p === '/api/admin/requests') return sendJson(res, 200, { requests: db.requests.slice(0, 100) });
@@ -377,7 +441,11 @@ async function api(req, res, url) {
         db.messages.push({ id: uid('M'), userId: r.userId, from: 'admin', at: now(),
           text: 'Your Add Coin request ' + r.id + ' was not approved. Please chat with us for help.' });
       }
-      r.note = String(body.note || '').slice(0, 200); saveDb();
+      r.note = String(body.note || '').slice(0, 200);
+      if (r.note) db.messages.push({ id: uid('M'), userId: r.userId, from: 'admin', at: now(), text: 'Note: ' + r.note });
+      logAdmin(body.approve ? 'REQUEST_APPROVE' : 'REQUEST_REJECT',
+        r.username + ' (' + r.userId + ') ' + r.amount + ' T Coins' + (r.note ? ' - ' + r.note : ''));
+      saveDb();
       return sendJson(res, 200, { ok: true, status: r.status });
     }
     if (p === '/api/admin/threads') {
@@ -389,7 +457,7 @@ async function api(req, res, url) {
       }
       const threads = Object.values(byUser).sort((a, b) => b.at - a.at).map(t => {
         const u = db.users.find(x => x.id === t.userId);
-        return Object.assign(t, { username: u ? u.username : t.userId, balance: u ? u.balance : 0 });
+        return Object.assign(t, { username: u ? u.username : t.userId, contact: u ? (u.contact || '') : '', balance: u ? u.balance : 0 });
       });
       return sendJson(res, 200, { threads });
     }
@@ -406,6 +474,80 @@ async function api(req, res, url) {
       db.messages.push({ id: uid('M'), userId: body.userId, from: 'admin', text, at: now() });
       saveDb();
       return sendJson(res, 200, { ok: true });
+    }
+
+    if (p === '/api/admin/user-detail') {
+      const u = db.users.find(x => x.id === url.searchParams.get('userId'));
+      if (!u) return sendJson(res, 404, { error: 'User not found.' });
+      const bets = db.predictions.filter(x => x.userId === u.id);
+      const settled = bets.filter(x => x.settled);
+      return sendJson(res, 200, {
+        user: Object.assign(publicUser(u), { welcomeBonus: !!u.welcomeBonus }),
+        stats: { totalBets: bets.length, totalBetAmount: bets.reduce((s, x) => s + x.amount, 0),
+          wins: settled.filter(x => x.won).length, losses: settled.filter(x => !x.won).length,
+          totalWon: settled.reduce((s, x) => s + (x.payout || 0), 0) },
+        transactions: db.transactions.filter(x => x.userId === u.id).slice(0, 50),
+        bets: bets.slice(0, 50).map(x => ({ roundId: x.roundId, pick: x.pick, amount: x.amount,
+          settled: x.settled, result: x.result || null, won: x.won === undefined ? null : x.won,
+          payout: x.payout || 0, at: x.at })) });
+    }
+    if (p === '/api/admin/rounds') {
+      const cur = roundInfo().id, out = [];
+      for (let i = 0; i < 30; i++) {
+        const id = cur - i;
+        const r = roundInfo(id * ROUND_MS + 1);
+        const bets = db.predictions.filter(x => x.roundId === id);
+        out.push({ id, result: i === 0 ? null : r.result, live: i === 0,
+          startAt: r.start, totalBets: bets.length,
+          totalAmount: bets.reduce((s, x) => s + x.amount, 0),
+          bigAmount: bets.filter(x => x.pick === 'BIG').reduce((s, x) => s + x.amount, 0),
+          smallAmount: bets.filter(x => x.pick === 'SMALL').reduce((s, x) => s + x.amount, 0),
+          bigCount: bets.filter(x => x.pick === 'BIG').length,
+          smallCount: bets.filter(x => x.pick === 'SMALL').length });
+      }
+      return sendJson(res, 200, { rounds: out, gamePaused: !!db.gamePaused });
+    }
+    if (p === '/api/admin/game-pause' && req.method === 'POST') {
+      db.gamePaused = !!body.paused;
+      logAdmin(db.gamePaused ? 'GAME_PAUSE' : 'GAME_RESUME', db.gamePaused ? 'Maintenance mode ON' : 'Game resumed');
+      saveDb();
+      return sendJson(res, 200, { ok: true, gamePaused: db.gamePaused });
+    }
+    if (p === '/api/admin/leaderboard') {
+      const top = [...db.users].sort((a, b) => b.balance - a.balance).slice(0, 20)
+        .map((u, i) => ({ rank: i + 1, id: u.id, username: u.username, contact: u.contact || '', balance: u.balance,
+          totalWins: u.totalWins || 0, totalRounds: u.totalRounds || 0, status: u.status }));
+      return sendJson(res, 200, { leaderboard: top });
+    }
+    if (p === '/api/admin/log') return sendJson(res, 200, { log: db.adminLog.slice(0, 100) });
+    if (p === '/api/admin/charts') {
+      const days = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(Date.now() - i * 86400000);
+        const key = istDate(d.getTime());
+        const bets = db.predictions.filter(x => istDate(x.at) === key);
+        days.push({ date: key, label: key.slice(5), bets: bets.length,
+          betAmount: bets.reduce((s, x) => s + x.amount, 0),
+          newUsers: db.users.filter(u => istDate(u.createdAt) === key).length });
+      }
+      return sendJson(res, 200, { days });
+    }
+    if (p === '/api/admin/export-users') {
+      const rows = [['User ID','Username','Phone/Email','Balance','Status','Joined','Total Rounds','Total Wins','Win Streak','Best Streak','Level']];
+      for (const u of db.users) { const pu = publicUser(u);
+        rows.push([u.id, u.username, u.contact || '', u.balance, u.status, new Date(u.createdAt).toISOString(),
+          pu.totalRounds, pu.totalWins, pu.winStreak, pu.bestStreak, pu.level]); }
+      logAdmin('EXPORT', 'Users CSV downloaded'); saveDb();
+      return sendCsv(res, 'tcoin-users.csv', rows);
+    }
+    if (p === '/api/admin/export-transactions') {
+      const rows = [['Transaction ID','User ID','Username','Amount','Type','Description','Balance After','Time']];
+      for (const t of db.transactions) {
+        const u = db.users.find(x => x.id === t.userId);
+        rows.push([t.id, t.userId, u ? u.username : '', t.amount, t.type, t.description,
+          t.balanceAfter, new Date(t.at).toISOString()]); }
+      logAdmin('EXPORT', 'Transactions CSV downloaded'); saveDb();
+      return sendCsv(res, 'tcoin-transactions.csv', rows);
     }
   }
   return sendJson(res, 404, { error: 'Not found.' });
