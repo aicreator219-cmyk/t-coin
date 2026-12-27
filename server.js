@@ -18,7 +18,13 @@ const LOCK_MS = 10000;   // bets close in last 10 seconds
    restarts/redeploys do NOT delete users or coins.
    Without those env vars it falls back to the local data.json file
    (temporary on Render free plan). */
-const SUPABASE_URL = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+// Normalize: keep only the origin (https://xxx.supabase.co). The Supabase
+// dashboard "API URL" includes /rest/v1/, which would break the paths below.
+const SUPABASE_URL = (() => {
+  const raw = (process.env.SUPABASE_URL || '').trim();
+  if (!raw) return '';
+  try { return new URL(raw).origin; } catch { return raw.replace(/\/+$/, ''); }
+})();
 const SUPABASE_KEY = (process.env.SUPABASE_KEY || '').trim();
 const USE_SUPABASE = !!(SUPABASE_URL && SUPABASE_KEY);
 let db;
