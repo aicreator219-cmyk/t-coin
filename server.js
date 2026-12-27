@@ -420,8 +420,9 @@ const server = http.createServer(async (req, res) => {
     let file = url.pathname === '/' ? 'index.html'
       : url.pathname === '/admin' ? 'admin.html'
       : url.pathname.replace(/^\/+/, '');
-    const full = path.join(__dirname, 'public', file);
-    if (!full.startsWith(path.join(__dirname, 'public')) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+    let full = path.join(__dirname, 'public', file);
+    if (!fs.existsSync(full)) full = path.join(__dirname, file);
+    if (!full.startsWith(__dirname) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
       res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found');
     }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'text/plain' });
