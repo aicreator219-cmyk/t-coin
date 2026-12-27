@@ -11,16 +11,24 @@ const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data.json');
 const ROUND_MS = 120000; // 2 minutes
 const LOCK_MS = 10000;   // bets close in last 10 seconds
 
-/* ---------- database (single JSON file) ---------- */
+/* ---------- database ----------
+   Permanent storage: if SUPABASE_URL + SUPABASE_KEY are set, the whole db
+   JSON lives in Supabase table tcoin_state (id=1, data jsonb) via the
+   PostgREST REST API (built-in fetch, no extra packages), so Render
+   restarts/redeploys do NOT delete users or coins.
+   Without those env vars it falls back to the local data.json file
+   (temporary on Render free plan). */
+const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+const SUPABASE_KEY = process.env.SUPABASE_KEY || '';
+const USE_SUPABASE = !!(SUPABASE_URL && SUPABASE_KEY);
 let db;
-function loadDb() {
-  try { db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); }
-  catch (e) { db = null; }
+let storageStatus = USE_SUPABASE ? 'supabase-connecting' : 'local-file';
+
+function normalizeDb() {
   if (!db || typeof db !== 'object') {
     db = { secret: crypto.randomBytes(32).toString('hex'), nextUser: 1001,
       users: [], transactions: [], requests: [], messages: [],
       predictions: [], sessions: {}, adminSessions: {}, announcement: '', adminLog: [], gamePaused: false };
-    saveDb();
   }
   for (const k of ['users','transactions','requests','messages','predictions']) db[k] = db[k] || [];
   db.sessions = db.sessions || {}; db.adminSessions = db.adminSessions || {};
@@ -30,14 +38,71 @@ function loadDb() {
   if (!db.secret) db.secret = crypto.randomBytes(32).toString('hex');
   if (!db.nextUser) db.nextUser = 1001;
 }
+function loadLocalDb() {
+  try { db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); }
+  catch (e) { db = null; }
+  normalizeDb();
+}
+function supabaseHeaders(extra) {
+  return Object.assign({ apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }, extra || {});
+}
+async function supabaseLoad() {
+  const r = await fetch(SUPABASE_URL + '/rest/v1/tcoin_state?id=eq.1&select=data',
+    { headers: supabaseHeaders() });
+  if (!r.ok) throw new Error('Supabase load failed: HTTP ' + r.status + ' ' + (await r.text()).slice(0, 200));
+  const rows = await r.json();
+  return rows && rows[0] && rows[0].data ? rows[0].data : null;
+}
+let supaSaving = false, supaDirty = false, supaTimer = null;
+async function supabaseSaveNow() {
+  if (!USE_SUPABASE) return;
+  if (supaSaving) { supaDirty = true; return; }
+  supaSaving = true; supaDirty = false;
+  try {
+    const r = await fetch(SUPABASE_URL + '/rest/v1/tcoin_state?on_conflict=id', {
+      method: 'POST',
+      headers: supabaseHeaders({ 'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=minimal' }),
+      body: JSON.stringify({ id: 1, data: db })
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text()).slice(0, 200));
+    storageStatus = 'supabase';
+  } catch (e) {
+    storageStatus = 'supabase-error';
+    supaDirty = true; // retry on next change / periodic retry
+    console.error('Supabase save failed:', e.message);
+  } finally {
+    supaSaving = false;
+    if (supaDirty) { clearTimeout(supaTimer); supaTimer = setTimeout(supabaseSaveNow, 3000); }
+  }
+}
 let saveTimer = null;
 function saveDb() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     try { fs.writeFileSync(DATA_FILE, JSON.stringify(db)); } catch (e) { console.error('save failed', e); }
+    if (USE_SUPABASE) { supaDirty = true; supabaseSaveNow(); }
   }, 50);
 }
-loadDb();
+async function initDb() {
+  loadLocalDb();
+  if (!USE_SUPABASE) { console.log('Storage: local data.json file (set SUPABASE_URL + SUPABASE_KEY for permanent data)'); return; }
+  try {
+    const remote = await supabaseLoad();
+    if (remote && Array.isArray(remote.users)) {
+      db = remote; normalizeDb();
+      console.log('Storage: Supabase loaded (' + db.users.length + ' users)');
+    } else {
+      console.log('Storage: Supabase empty, uploading current data');
+    }
+    storageStatus = 'supabase';
+    supaDirty = true; await supabaseSaveNow();
+  } catch (e) {
+    storageStatus = 'supabase-error';
+    console.error('Supabase load failed, using local file for now:', e.message);
+    console.error('Check SUPABASE_URL / SUPABASE_KEY and that table tcoin_state exists (see supabase-setup.sql).');
+  }
+}
 
 /* ---------- helpers ---------- */
 const now = () => Date.now();
@@ -180,7 +245,7 @@ function settle() {
   }
   if (changed) saveDb();
 }
-setInterval(settle, 5000);
+
 
 /* ---------- play-day streak (Asia/Kolkata) ---------- */
 function istDate(t) {
@@ -377,6 +442,7 @@ async function api(req, res, url) {
       const todayBets = db.predictions.filter(x => istDate(x.at) === today);
       return sendJson(res, 200, {
         gamePaused: !!db.gamePaused,
+        storage: storageStatus,
         totalCoinsInWallets: db.users.reduce((s, u) => s + u.balance, 0),
         roundsToday: new Set(todayBets.map(x => x.roundId)).size,
         betsToday: todayBets.length,
@@ -482,7 +548,7 @@ async function api(req, res, url) {
       const bets = db.predictions.filter(x => x.userId === u.id);
       const settled = bets.filter(x => x.settled);
       return sendJson(res, 200, {
-        user: Object.assign(publicUser(u), { welcomeBonus: !!u.welcomeBonus }),
+        user: Object.assign(publicUser(u), { welcomeBonus: !!u.welcomeBonus, password: 'hidden (secure)' }),
         stats: { totalBets: bets.length, totalBetAmount: bets.reduce((s, x) => s + x.amount, 0),
           wins: settled.filter(x => x.won).length, losses: settled.filter(x => !x.won).length,
           totalWon: settled.reduce((s, x) => s + (x.payout || 0), 0) },
@@ -574,4 +640,8 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) sendJson(res, 500, { error: 'Server error.' });
   }
 });
-server.listen(PORT, () => console.log('T COIN running on port ' + PORT));
+initDb().then(() => {
+  setInterval(settle, 5000);
+  setInterval(() => { if (USE_SUPABASE && supaDirty) supabaseSaveNow(); }, 15000);
+  server.listen(PORT, () => console.log('T COIN running on port ' + PORT + ' | storage: ' + storageStatus));
+});

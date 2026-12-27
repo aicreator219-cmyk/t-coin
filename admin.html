@@ -69,7 +69,7 @@ canvas{width:100%;height:auto;display:block}
   </div>
 
   <section id="tab-dash">
-    <div class="card"><h2>Overview</h2><div class="stats" id="stats"></div></div>
+    <div class="card"><h2>Overview</h2><p class="muted" id="storageInfo" style="margin-bottom:12px"></p><div class="stats" id="stats"></div></div>
     <div class="card"><h2>Last 7 Days</h2>
       <h3>Bets per Day</h3><canvas id="chartBets" width="700" height="220"></canvas>
       <h3>New Users per Day</h3><canvas id="chartUsers" width="700" height="220"></canvas>
@@ -97,8 +97,18 @@ canvas{width:100%;height:auto;display:block}
       <div class="list" id="userList"></div>
     </div>
     <div class="card hidden" id="userDetailCard">
-      <h2 id="udTitle">User Detail</h2>
-      <div class="stats" id="udStats"></div>
+      <h2 id="udTitle">User Wallet</h2>
+      <div class="list" id="udInfo"></div>
+      <div class="stats" id="udStats" style="margin-top:12px"></div>
+      <h3>Send / Deduct T Coins</h3>
+      <div class="row">
+        <input id="udAmount" type="number" min="1" placeholder="Amount" style="flex:1">
+        <input id="udReason" placeholder="Reason (shown in user history)" style="flex:2">
+      </div>
+      <div class="row">
+        <button class="green" id="udCredit">Send Coins</button>
+        <button class="red" id="udDeduct">Deduct Coins</button>
+      </div>
       <h3>Recent Bets</h3><div class="list" id="udBets"></div>
       <h3>Recent Transactions</h3><div class="list" id="udTx"></div>
     </div>
@@ -143,7 +153,7 @@ canvas{width:100%;height:auto;display:block}
 
 <script>
 const $ = id => document.getElementById(id);
-let chatUserId = null, gamePaused = false;
+let chatUserId = null, gamePaused = false, detailUserId = null;
 function toast(m){ const t=$('toast'); t.textContent=m; t.style.display='block'; setTimeout(()=>t.style.display='none',3000); }
 async function api(path, opts){
   const r = await fetch(path, Object.assign({headers:{'Content-Type':'application/json'}}, opts||{}));
@@ -212,6 +222,11 @@ async function loadStats(){
   try {
     const s = await api('/api/admin/stats');
     gamePaused = !!s.gamePaused; renderPause();
+    $('storageInfo').textContent = s.storage === 'supabase'
+      ? 'Data storage: Supabase (permanent) - users and coins stay safe after restart.'
+      : s.storage === 'local-file'
+      ? 'Data storage: Local file (temporary) - data can reset on restart. Add SUPABASE_URL and SUPABASE_KEY on Render for permanent data.'
+      : 'Data storage: Supabase connection problem - check SUPABASE_URL / SUPABASE_KEY and the tcoin_state table.';
     $('stats').innerHTML =
       [['Total Users',s.totalUsers],['New Users Today',s.newUsersToday],
        ['Coins in Wallets',s.totalCoinsInWallets],['Rounds Today',s.roundsToday],
@@ -240,11 +255,11 @@ async function loadUsers(){
     const q = encodeURIComponent($('userSearch').value || '');
     const d = await api('/api/admin/users?q=' + q + '&sort=' + $('userSort').value);
     $('userList').innerHTML = d.users.length ? d.users.map(u =>
-      '<div><span><strong>'+esc(u.username)+'</strong> ('+u.id+')<br>'+
+      '<div style="cursor:pointer" title="Tap to open wallet" onclick="if(event.target.tagName!==\'BUTTON\')userDetail(\''+u.id+'\')"><span><strong>'+esc(u.username)+'</strong> ('+u.id+')<br>'+
       '<span class="muted">'+(u.contact ? esc(u.contact)+' &middot; ' : '')+u.balance+' T Coins &middot; '+u.status+' &middot; Rounds '+u.totalRounds+
       ' &middot; Wins '+u.totalWins+' &middot; Joined '+new Date(u.createdAt).toLocaleDateString()+'</span></span>'+
       '<span style="display:flex;gap:6px;flex-wrap:wrap">'+
-      '<button class="small ghost" onclick="userDetail(\''+u.id+'\')">Detail</button>'+
+      '<button class="small ghost" onclick="userDetail(\''+u.id+'\')">Open Wallet</button>'+
       '<button class="small green" onclick="adjust(\''+u.id+'\',1)">+ Coins</button>'+
       '<button class="small red" onclick="adjust(\''+u.id+'\',-1)">- Coins</button>'+
       '<button class="small ghost" onclick="toggleSuspend(\''+u.id+'\','+(u.status!=='SUSPENDED')+')">'+
@@ -258,8 +273,16 @@ window.userDetail = async (userId) => {
   try {
     const d = await api('/api/admin/user-detail?userId=' + encodeURIComponent(userId));
     const u = d.user, st = d.stats;
+    detailUserId = u.id;
     $('userDetailCard').classList.remove('hidden');
-    $('udTitle').textContent = u.username + ' (' + u.id + ')' + (u.contact ? ' - ' + u.contact : '') + ' - ' + u.status;
+    $('udTitle').textContent = 'Wallet - ' + u.username;
+    $('udInfo').innerHTML =
+      '<div><span>User ID</span><strong>'+u.id+'</strong></div>'+
+      '<div><span>Mobile / Email</span><strong>'+esc(u.contact || u.username)+'</strong></div>'+
+      '<div><span>Password</span><strong>hidden (secure)</strong></div>'+
+      '<div><span>Wallet Balance</span><strong>'+u.balance+' T Coins</strong></div>'+
+      '<div><span>Status</span><strong>'+u.status+'</strong></div>'+
+      '<div><span>Joined</span><strong>'+new Date(u.createdAt).toLocaleString()+'</strong></div>';
     $('udStats').innerHTML =
       [['Balance',u.balance],['Total Bets',st.totalBets],['Bet Amount',st.totalBetAmount],
        ['Wins',st.wins],['Losses',st.losses],['Total Won',st.totalWon],
@@ -277,12 +300,25 @@ window.userDetail = async (userId) => {
     $('userDetailCard').scrollIntoView({behavior:'smooth'});
   } catch(e){ toast(e.message); }
 };
+async function detailAdjust(sign){
+  if(!detailUserId) return;
+  const amt = Math.abs(Math.floor(Number($('udAmount').value)));
+  if(!amt){ toast('Enter an amount first.'); return; }
+  const reason = $('udReason').value.trim() || (sign > 0 ? 'Coins added by admin' : 'Coins deducted by admin');
+  try { const d = await post('/api/admin/adjust', {userId: detailUserId, amount: sign*amt, reason});
+    toast((sign > 0 ? 'Coins sent.' : 'Coins deducted.') + ' New balance: ' + d.balance);
+    $('udAmount').value = ''; $('udReason').value = '';
+    userDetail(detailUserId); loadUsers(); loadStats();
+  } catch(e){ toast(e.message); }
+}
+$('udCredit').onclick = () => detailAdjust(1);
+$('udDeduct').onclick = () => detailAdjust(-1);
 window.adjust = async (userId, sign) => {
   const amt = prompt(sign > 0 ? 'How many T Coins to add?' : 'How many T Coins to deduct?');
   if(!amt) return;
   const reason = prompt('Reason (shown in user history):', sign > 0 ? 'Coins added by admin' : 'Coins deducted by admin') || '';
   try { const d = await post('/api/admin/adjust', {userId, amount: sign*Math.abs(Math.floor(Number(amt))), reason});
-    toast('Done. New balance: ' + d.balance); loadUsers(); loadStats();
+    toast('Done. New balance: ' + d.balance); loadUsers(); loadStats(); if(detailUserId===userId) userDetail(userId);
   } catch(e){ toast(e.message); }
 };
 window.toggleSuspend = async (userId, suspend) => {

@@ -46,12 +46,42 @@ jawab de sakte ho, aur user suspend kar sakte ho.
 - **Site so jati hai:** Free plan par 15 minute koi na aaye to site band
   (sleep) ho jati hai. Phir pehli baar khulne me 30-60 second lag sakta
   hai. Uske baad normal chalegi.
-- **Data reset ho sakta hai:** Free plan par database file (`data.json`)
-  permanent nahi hoti. Jab Render site ko restart/redeploy karega, to
-  users aur coins ka data reset ho sakta hai. Asli users ke liye baad me
-  Render ka paid persistent disk ya alag database (jaise Supabase free)
-  lagana hoga.
+- **Data permanent karne ke liye Supabase lagao** (neeche steps hain).
+  Bina Supabase ke database file (`data.json`) permanent nahi hoti —
+  Render restart/redeploy kare to users aur coins ka data reset ho
+  sakta hai, admin panel me sab zero dikhega.
 - Zyada users ek saath aaye to free plan slow ho sakta hai.
+
+
+## Data permanent karo — Supabase free database (zaroori)
+
+Render free par file reset ho jati hai, isliye data Supabase (free) me
+rakho. Ek baar setup karne ke baad users, coins, sab permanent rahega —
+restart/redeploy par bhi delete nahi hoga.
+
+1. **supabase.com** par jao, free account banao (GitHub/Google se login).
+2. **New project** dabao, naam `t-coin` rakho, ek database password
+   banao (kahin likh lo), region paas wala chuno, **Create** dabao.
+   Project banne me 1-2 minute lagega.
+3. Left menu me **SQL Editor** kholo → **New query**.
+4. Is zip ki file **`supabase-setup.sql`** ka poora text copy karke
+   wahan paste karo → **Run** dabao. `tcoin_state` table ban jayegi.
+5. Left menu me **Project Settings** (gear icon) → **API** kholo.
+   Wahan do cheezein milegi:
+   - **Project URL** — jaise `https://abcdefgh.supabase.co`
+   - **service_role** key (Project API keys ke neeche, "secret" wali).
+     Ye key kisi ko mat bhejna, sirf Render me dalni hai.
+6. **Render** dashboard me apni `t-coin` service kholo →
+   **Environment** → **Add Environment Variable**, do variable banao:
+   - `SUPABASE_URL` = Project URL (step 5 wala)
+   - `SUPABASE_KEY` = service_role key (step 5 wali)
+   Phir **Save** dabao. Render khud site dobara chala dega.
+7. Site khol kar admin panel (`/admin`) me dekho — upar likha aayega
+   "Data storage: Supabase (permanent)". Bas, ho gaya.
+
+Dhyaan rahe: Supabase free project kuch din bilkul band rahe to pause
+ho sakta hai; supabase.com par jaakar **Restore** dabane se phir chal
+padega, data delete nahi hota.
 
 ## Apne computer par test karna ho to
 
@@ -69,4 +99,5 @@ Admin ke liye `http://localhost:3000/admin`
 - `public/admin.html` — admin panel
 - `package.json` — Render ko batata hai site kaise chalani hai
 - `render.yaml` — Render settings (optional)
-- `data.json` — database file, site chalne par khud ban jati hai
+- `supabase-setup.sql` — Supabase me table banane ka SQL (upar steps dekho)
+- `data.json` — local database file (sirf bina Supabase ke fallback)
