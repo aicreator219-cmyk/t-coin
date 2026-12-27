@@ -1,0 +1,434 @@
+'use strict';
+/* T COIN - virtual coins only. No payments, no cash-out, no result control. */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const PORT = process.env.PORT || 3000;
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'Utkarsh1234';
+const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data.json');
+const ROUND_MS = 120000; // 2 minutes
+const LOCK_MS = 10000;   // bets close in last 10 seconds
+
+/* ---------- database (single JSON file) ---------- */
+let db;
+function loadDb() {
+  try { db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); }
+  catch (e) { db = null; }
+  if (!db || typeof db !== 'object') {
+    db = { secret: crypto.randomBytes(32).toString('hex'), nextUser: 1001,
+      users: [], transactions: [], requests: [], messages: [],
+      predictions: [], sessions: {}, adminSessions: {} };
+    saveDb();
+  }
+  for (const k of ['users','transactions','requests','messages','predictions']) db[k] = db[k] || [];
+  db.sessions = db.sessions || {}; db.adminSessions = db.adminSessions || {};
+  if (!db.secret) db.secret = crypto.randomBytes(32).toString('hex');
+  if (!db.nextUser) db.nextUser = 1001;
+}
+let saveTimer = null;
+function saveDb() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { fs.writeFileSync(DATA_FILE, JSON.stringify(db)); } catch (e) { console.error('save failed', e); }
+  }, 50);
+}
+loadDb();
+
+/* ---------- helpers ---------- */
+const now = () => Date.now();
+const uid = p => p + crypto.randomBytes(6).toString('hex').toUpperCase();
+function hashPassword(pw) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(pw, salt, 64).toString('hex');
+  return salt + ':' + hash;
+}
+function checkPassword(pw, stored) {
+  try {
+    const [salt, hash] = stored.split(':');
+    const test = crypto.scryptSync(pw, salt, 64);
+    return crypto.timingSafeEqual(test, Buffer.from(hash, 'hex'));
+  } catch (e) { return false; }
+}
+function safeEqual(a, b) {
+  const ba = Buffer.from(String(a)), bb = Buffer.from(String(b));
+  return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
+}
+function parseCookies(req) {
+  const out = {};
+  (req.headers.cookie || '').split(';').forEach(c => {
+    const i = c.indexOf('='); if (i > 0) out[c.slice(0, i).trim()] = decodeURIComponent(c.slice(i + 1).trim());
+  });
+  return out;
+}
+function sendJson(res, code, obj, extraHeaders) {
+  const body = JSON.stringify(obj);
+  res.writeHead(code, Object.assign({ 'Content-Type': 'application/json' }, extraHeaders || {}));
+  res.end(body);
+}
+function readBody(req) {
+  return new Promise(resolve => {
+    let data = '';
+    req.on('data', c => { data += c; if (data.length > 1e6) req.destroy(); });
+    req.on('end', () => { try { resolve(JSON.parse(data || '{}')); } catch (e) { resolve({}); } });
+    req.on('error', () => resolve({}));
+  });
+}
+function currentUser(req) {
+  const t = parseCookies(req).tcoin_session;
+  if (!t || !db.sessions[t]) return null;
+  return db.users.find(u => u.id === db.sessions[t]) || null;
+}
+function isAdmin(req) {
+  const t = parseCookies(req).tcoin_admin;
+  return !!(t && db.adminSessions[t]);
+}
+function addTx(user, amount, type, description) {
+  const tx = { id: uid('TX'), userId: user.id, amount, type, description,
+    status: 'COMPLETED', at: now(), balanceAfter: user.balance };
+  db.transactions.unshift(tx);
+  return tx;
+}
+function credit(user, amount, type, description) {
+  user.balance += amount;
+  return addTx(user, amount, type, description);
+}
+
+/* ---------- fair game engine ----------
+   Result for a round is fixed by a cryptographic coin flip keyed with the
+   server secret BEFORE any bet can influence it. A SHA-256 commitment is
+   published at round start; the salt is revealed after the round ends so
+   anyone can verify. Bets never change the result. There is no admin
+   control over results. */
+function roundInfo(at) {
+  const t = at || now();
+  const id = Math.floor(t / ROUND_MS);
+  const start = id * ROUND_MS, end = start + ROUND_MS;
+  const mac = crypto.createHmac('sha256', db.secret).update('round:' + id).digest();
+  const result = mac[0] % 2 === 0 ? 'BIG' : 'SMALL';
+  const salt = crypto.createHmac('sha256', db.secret).update('salt:' + id).digest('hex');
+  const commit = crypto.createHash('sha256').update(id + ':' + result + ':' + salt).digest('hex');
+  return { id, start, end, result, salt, commit,
+    locked: t >= end - LOCK_MS, secondsLeft: Math.max(0, Math.ceil((end - t) / 1000)) };
+}
+function publicRound() {
+  const r = roundInfo();
+  return { id: r.id, endsAt: r.end, secondsLeft: r.secondsLeft, locked: r.locked,
+    commit: r.commit, durationSeconds: ROUND_MS / 1000 };
+}
+function pastResults(limit) {
+  const cur = roundInfo().id, out = [];
+  for (let i = 1; i <= (limit || 10); i++) {
+    const r = roundInfo((cur - i) * ROUND_MS + 1);
+    out.push({ id: r.id, result: r.result, commit: r.commit, salt: r.salt });
+  }
+  return out;
+}
+const STREAK_BONUS = { 3: 5, 10: 20, 15: 500 };
+function settle() {
+  const cur = roundInfo().id;
+  let changed = false;
+  for (const p of db.predictions) {
+    if (p.settled || p.roundId >= cur) continue;
+    const r = roundInfo(p.roundId * ROUND_MS + 1);
+    const user = db.users.find(u => u.id === p.userId);
+    p.settled = true; p.result = r.result; changed = true;
+    if (!user) continue;
+    user.totalRounds = (user.totalRounds || 0) + 1;
+    user.xp = (user.xp || 0) + 10;
+    if (p.pick === r.result) {
+      p.won = true; p.payout = p.amount * 2;
+      user.totalWins = (user.totalWins || 0) + 1;
+      user.winStreak = (user.winStreak || 0) + 1;
+      user.bestStreak = Math.max(user.bestStreak || 0, user.winStreak);
+      user.xp += 15;
+      credit(user, p.payout, 'GAME_WIN', 'Round ' + p.roundId + ' - ' + p.pick + ' won');
+      const bonus = STREAK_BONUS[user.winStreak];
+      if (bonus) credit(user, bonus, 'STREAK_BONUS', user.winStreak + ' wins in a row bonus');
+    } else {
+      p.won = false; p.payout = 0; user.winStreak = 0;
+      addTx(user, 0, 'GAME_LOSE', 'Round ' + p.roundId + ' - ' + p.pick + ' lost');
+    }
+  }
+  if (changed) saveDb();
+}
+setInterval(settle, 5000);
+
+/* ---------- play-day streak (Asia/Kolkata) ---------- */
+function istDate(t) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(t || now()));
+}
+function playStreak(user) {
+  const days = new Set(user.playDays || []);
+  let streak = 0; const d = new Date(istDate() + 'T12:00:00Z');
+  if (!days.has(istDate())) d.setUTCDate(d.getUTCDate() - 1);
+  while (days.has(d.toISOString().slice(0, 10))) { streak++; d.setUTCDate(d.getUTCDate() - 1); }
+  return streak;
+}
+function markPlayed(user) {
+  user.playDays = user.playDays || [];
+  const today = istDate();
+  if (!user.playDays.includes(today)) user.playDays.push(today);
+  if (user.playDays.length > 60) user.playDays = user.playDays.slice(-60);
+}
+function publicUser(u) {
+  const streak = playStreak(u);
+  return { id: u.id, username: u.username, balance: u.balance, status: u.status,
+    createdAt: u.createdAt, totalRounds: u.totalRounds || 0, totalWins: u.totalWins || 0,
+    winStreak: u.winStreak || 0, bestStreak: u.bestStreak || 0,
+    level: Math.floor((u.xp || 0) / 200) + 1, xp: u.xp || 0,
+    playStreakDays: streak,
+    fiveDayBonusClaimable: streak >= 5 && u.lastFiveDayClaim !== istDate() && (u.fiveDayClaimedStreak || 0) < streak };
+}
+
+/* ---------- API ---------- */
+async function api(req, res, url) {
+  settle();
+  const p = url.pathname;
+  const body = req.method === 'POST' ? await readBody(req) : {};
+  const user = currentUser(req);
+  const needUser = () => { if (!user) { sendJson(res, 401, { error: 'Please log in first.' }); return true; }
+    if (user.status === 'SUSPENDED') { sendJson(res, 403, { error: 'Your account is suspended.' }); return true; } return false; };
+  const needAdmin = () => { if (!isAdmin(req)) { sendJson(res, 401, { error: 'Admin login required.' }); return true; } return false; };
+
+  if (p === '/api/signup' && req.method === 'POST') {
+    const username = String(body.username || '').trim();
+    const password = String(body.password || '');
+    if (username.length < 3) return sendJson(res, 400, { error: 'Username must be at least 3 characters.' });
+    if (password.length < 6) return sendJson(res, 400, { error: 'Password must be at least 6 characters.' });
+    if (db.users.some(u => u.username.toLowerCase() === username.toLowerCase()))
+      return sendJson(res, 400, { error: 'This username is already taken.' });
+    const u = { id: 'TC' + (db.nextUser++), username, password: hashPassword(password),
+      balance: 0, status: 'ACTIVE', createdAt: now(), welcomeBonus: true,
+      totalRounds: 0, totalWins: 0, winStreak: 0, bestStreak: 0, xp: 0, playDays: [] };
+    db.users.push(u);
+    credit(u, 10, 'WELCOME_BONUS', 'First Registration Reward');
+    const token = crypto.randomBytes(24).toString('hex');
+    db.sessions[token] = u.id; saveDb();
+    return sendJson(res, 200, { user: publicUser(u), welcome: true },
+      { 'Set-Cookie': 'tcoin_session=' + token + '; HttpOnly; Path=/; Max-Age=2592000; SameSite=Lax' });
+  }
+  if (p === '/api/login' && req.method === 'POST') {
+    const u = db.users.find(x => x.username.toLowerCase() === String(body.username || '').trim().toLowerCase());
+    if (!u || !checkPassword(String(body.password || ''), u.password))
+      return sendJson(res, 401, { error: 'Wrong username or password.' });
+    if (u.status === 'SUSPENDED') return sendJson(res, 403, { error: 'Your account is suspended.' });
+    const token = crypto.randomBytes(24).toString('hex');
+    db.sessions[token] = u.id; saveDb();
+    return sendJson(res, 200, { user: publicUser(u) },
+      { 'Set-Cookie': 'tcoin_session=' + token + '; HttpOnly; Path=/; Max-Age=2592000; SameSite=Lax' });
+  }
+  if (p === '/api/logout' && req.method === 'POST') {
+    const t = parseCookies(req).tcoin_session; if (t) delete db.sessions[t]; saveDb();
+    return sendJson(res, 200, { ok: true }, { 'Set-Cookie': 'tcoin_session=; HttpOnly; Path=/; Max-Age=0' });
+  }
+  if (p === '/api/me') { if (needUser()) return; return sendJson(res, 200, { user: publicUser(user) }); }
+  if (p === '/api/change-password' && req.method === 'POST') {
+    if (needUser()) return;
+    if (!checkPassword(String(body.current || ''), user.password))
+      return sendJson(res, 400, { error: 'Current password is wrong.' });
+    if (String(body.next || '').length < 6) return sendJson(res, 400, { error: 'New password must be at least 6 characters.' });
+    user.password = hashPassword(String(body.next)); saveDb();
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (p === '/api/game') {
+    const mine = user ? db.predictions.filter(x => x.userId === user.id && x.roundId === roundInfo().id) : [];
+    return sendJson(res, 200, { round: publicRound(), lastResults: pastResults(10),
+      myBets: mine.map(x => ({ pick: x.pick, amount: x.amount })) });
+  }
+  if (p === '/api/bet' && req.method === 'POST') {
+    if (needUser()) return;
+    const pick = body.pick === 'BIG' || body.pick === 'SMALL' ? body.pick : null;
+    const amount = Math.floor(Number(body.amount));
+    const r = roundInfo();
+    if (!pick) return sendJson(res, 400, { error: 'Choose BIG or SMALL.' });
+    if (!amount || amount < 1) return sendJson(res, 400, { error: 'Minimum amount is 1 T Coin.' });
+    if (amount > user.balance) return sendJson(res, 400, { error: 'Not enough T Coins in your wallet.' });
+    if (r.locked) return sendJson(res, 400, { error: 'Round is locked. Wait for the next round.' });
+    user.balance -= amount;
+    addTx(user, -amount, 'GAME_BET', 'Round ' + r.id + ' - ' + pick);
+    db.predictions.unshift({ id: uid('P'), userId: user.id, roundId: r.id, pick, amount,
+      settled: false, at: now() });
+    markPlayed(user); saveDb();
+    return sendJson(res, 200, { ok: true, balance: user.balance, roundId: r.id });
+  }
+  if (p === '/api/history') {
+    if (needUser()) return;
+    return sendJson(res, 200, {
+      predictions: db.predictions.filter(x => x.userId === user.id).slice(0, 50)
+        .map(x => ({ roundId: x.roundId, pick: x.pick, amount: x.amount, settled: x.settled,
+          result: x.result || null, won: x.won === undefined ? null : x.won, payout: x.payout || 0, at: x.at })),
+      transactions: db.transactions.filter(x => x.userId === user.id).slice(0, 100) });
+  }
+  if (p === '/api/claim-five-day' && req.method === 'POST') {
+    if (needUser()) return;
+    const pu = publicUser(user);
+    if (!pu.fiveDayBonusClaimable)
+      return sendJson(res, 400, { error: 'Play 5 days in a row to unlock +10 T Coins. Progress: ' + pu.playStreakDays + '/5 days.' });
+    user.lastFiveDayClaim = istDate();
+    user.fiveDayClaimedStreak = pu.playStreakDays;
+    credit(user, 10, 'FIVE_DAY_BONUS', 'Played 5 days in a row');
+    saveDb();
+    return sendJson(res, 200, { ok: true, balance: user.balance });
+  }
+  if (p === '/api/leaderboard') {
+    const top = [...db.users].sort((a, b) => b.balance - a.balance).slice(0, 20)
+      .map((u, i) => ({ rank: i + 1, username: u.username, balance: u.balance, totalWins: u.totalWins || 0 }));
+    return sendJson(res, 200, { leaderboard: top });
+  }
+  if (p === '/api/request' && req.method === 'POST') {
+    if (needUser()) return;
+    const amount = Math.floor(Number(body.amount));
+    if (!amount || amount < 1) return sendJson(res, 400, { error: 'Enter a valid amount.' });
+    const r = { id: uid('REQ'), userId: user.id, username: user.username, amount,
+      status: 'PENDING', at: now(), note: '' };
+    db.requests.unshift(r);
+    db.messages.push({ id: uid('M'), userId: user.id, from: 'user', at: now(), readByAdmin: false,
+      text: 'Add Coin request ' + r.id + ': I would like ' + amount + ' T Coins.' });
+    saveDb();
+    return sendJson(res, 200, { ok: true, request: r });
+  }
+  if (p === '/api/requests') {
+    if (needUser()) return;
+    return sendJson(res, 200, { requests: db.requests.filter(r => r.userId === user.id).slice(0, 30) });
+  }
+  if (p === '/api/chat' && req.method === 'GET') {
+    if (needUser()) return;
+    return sendJson(res, 200, { messages: db.messages.filter(m => m.userId === user.id).slice(-100) });
+  }
+  if (p === '/api/chat' && req.method === 'POST') {
+    if (needUser()) return;
+    const text = String(body.text || '').trim().slice(0, 1000);
+    if (!text) return sendJson(res, 400, { error: 'Write a message first.' });
+    db.messages.push({ id: uid('M'), userId: user.id, from: 'user', text, at: now(), readByAdmin: false });
+    saveDb();
+    return sendJson(res, 200, { ok: true });
+  }
+
+  /* ---------- admin (password only, never linked from user UI) ---------- */
+  if (p === '/api/admin/login' && req.method === 'POST') {
+    if (!safeEqual(String(body.password || ''), ADMIN_PASSWORD))
+      return sendJson(res, 401, { error: 'Wrong password.' });
+    const token = crypto.randomBytes(24).toString('hex');
+    db.adminSessions[token] = now(); saveDb();
+    return sendJson(res, 200, { ok: true },
+      { 'Set-Cookie': 'tcoin_admin=' + token + '; HttpOnly; Path=/; Max-Age=86400; SameSite=Lax' });
+  }
+  if (p === '/api/admin/logout' && req.method === 'POST') {
+    const t = parseCookies(req).tcoin_admin; if (t) delete db.adminSessions[t]; saveDb();
+    return sendJson(res, 200, { ok: true }, { 'Set-Cookie': 'tcoin_admin=; HttpOnly; Path=/; Max-Age=0' });
+  }
+  if (p.startsWith('/api/admin/')) {
+    if (needAdmin()) return;
+    if (p === '/api/admin/stats') {
+      const r = roundInfo();
+      const roundBets = db.predictions.filter(x => x.roundId === r.id);
+      return sendJson(res, 200, {
+        totalUsers: db.users.length,
+        activeUsers: db.users.filter(u => u.status === 'ACTIVE').length,
+        suspendedUsers: db.users.filter(u => u.status === 'SUSPENDED').length,
+        coinsInCirculation: db.users.reduce((s, u) => s + u.balance, 0),
+        pendingRequests: db.requests.filter(x => x.status === 'PENDING').length,
+        unreadMessages: db.messages.filter(m => m.from === 'user' && !m.readByAdmin).length,
+        totalBets: db.predictions.length,
+        currentRound: publicRound(),
+        currentRoundBets: { count: roundBets.length,
+          big: roundBets.filter(x => x.pick === 'BIG').reduce((s, x) => s + x.amount, 0),
+          small: roundBets.filter(x => x.pick === 'SMALL').reduce((s, x) => s + x.amount, 0) },
+        lastResults: pastResults(10) });
+    }
+    if (p === '/api/admin/users') {
+      const q = (url.searchParams.get('q') || '').toLowerCase();
+      const list = db.users.filter(u => !q || u.id.toLowerCase().includes(q) || u.username.toLowerCase().includes(q))
+        .map(u => Object.assign(publicUser(u), { welcomeBonus: !!u.welcomeBonus }));
+      return sendJson(res, 200, { users: list.slice(0, 200) });
+    }
+    if (p === '/api/admin/adjust' && req.method === 'POST') {
+      const u = db.users.find(x => x.id === body.userId);
+      const amount = Math.floor(Number(body.amount));
+      if (!u) return sendJson(res, 404, { error: 'User not found.' });
+      if (!amount) return sendJson(res, 400, { error: 'Enter an amount.' });
+      if (amount < 0 && u.balance + amount < 0) return sendJson(res, 400, { error: 'User balance is less than that.' });
+      credit(u, amount, amount > 0 ? 'ADMIN_CREDIT' : 'ADMIN_DEDUCT',
+        String(body.reason || (amount > 0 ? 'Coins added by admin' : 'Coins deducted by admin')).slice(0, 200));
+      saveDb();
+      return sendJson(res, 200, { ok: true, balance: u.balance });
+    }
+    if (p === '/api/admin/suspend' && req.method === 'POST') {
+      const u = db.users.find(x => x.id === body.userId);
+      if (!u) return sendJson(res, 404, { error: 'User not found.' });
+      u.status = body.suspend ? 'SUSPENDED' : 'ACTIVE'; saveDb();
+      return sendJson(res, 200, { ok: true, status: u.status });
+    }
+    if (p === '/api/admin/requests') return sendJson(res, 200, { requests: db.requests.slice(0, 100) });
+    if (p === '/api/admin/request-action' && req.method === 'POST') {
+      const r = db.requests.find(x => x.id === body.requestId);
+      if (!r || r.status !== 'PENDING') return sendJson(res, 400, { error: 'Request not pending.' });
+      const u = db.users.find(x => x.id === r.userId);
+      if (body.approve) {
+        r.status = 'APPROVED';
+        if (u) credit(u, r.amount, 'ADD_COIN_REQUEST', 'Request ' + r.id + ' approved');
+        db.messages.push({ id: uid('M'), userId: r.userId, from: 'admin', at: now(),
+          text: 'Your Add Coin request ' + r.id + ' is approved. ' + r.amount + ' T Coins added to your wallet.' });
+      } else {
+        r.status = 'REJECTED';
+        db.messages.push({ id: uid('M'), userId: r.userId, from: 'admin', at: now(),
+          text: 'Your Add Coin request ' + r.id + ' was not approved. Please chat with us for help.' });
+      }
+      r.note = String(body.note || '').slice(0, 200); saveDb();
+      return sendJson(res, 200, { ok: true, status: r.status });
+    }
+    if (p === '/api/admin/threads') {
+      const byUser = {};
+      for (const m of db.messages) {
+        byUser[m.userId] = byUser[m.userId] || { userId: m.userId, last: '', at: 0, unread: 0 };
+        if (m.at >= byUser[m.userId].at) { byUser[m.userId].last = m.text; byUser[m.userId].at = m.at; }
+        if (m.from === 'user' && !m.readByAdmin) byUser[m.userId].unread++;
+      }
+      const threads = Object.values(byUser).sort((a, b) => b.at - a.at).map(t => {
+        const u = db.users.find(x => x.id === t.userId);
+        return Object.assign(t, { username: u ? u.username : t.userId, balance: u ? u.balance : 0 });
+      });
+      return sendJson(res, 200, { threads });
+    }
+    if (p === '/api/admin/chat' && req.method === 'GET') {
+      const userId = url.searchParams.get('userId');
+      db.messages.forEach(m => { if (m.userId === userId && m.from === 'user') m.readByAdmin = true; });
+      saveDb();
+      return sendJson(res, 200, { messages: db.messages.filter(m => m.userId === userId).slice(-100) });
+    }
+    if (p === '/api/admin/chat' && req.method === 'POST') {
+      const text = String(body.text || '').trim().slice(0, 1000);
+      if (!db.users.some(u => u.id === body.userId)) return sendJson(res, 404, { error: 'User not found.' });
+      if (!text) return sendJson(res, 400, { error: 'Write a message first.' });
+      db.messages.push({ id: uid('M'), userId: body.userId, from: 'admin', text, at: now() });
+      saveDb();
+      return sendJson(res, 200, { ok: true });
+    }
+  }
+  return sendJson(res, 404, { error: 'Not found.' });
+}
+
+/* ---------- static files ---------- */
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  try {
+    if (url.pathname.startsWith('/api/')) return await api(req, res, url);
+    let file = url.pathname === '/' ? 'index.html'
+      : url.pathname === '/admin' ? 'admin.html'
+      : url.pathname.replace(/^\/+/, '');
+    const full = path.join(__dirname, 'public', file);
+    if (!full.startsWith(path.join(__dirname, 'public')) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+      res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found');
+    }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'text/plain' });
+    fs.createReadStream(full).pipe(res);
+  } catch (e) {
+    console.error(e);
+    if (!res.headersSent) sendJson(res, 500, { error: 'Server error.' });
+  }
+});
+server.listen(PORT, () => console.log('T COIN running on port ' + PORT));

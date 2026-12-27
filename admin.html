@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>T COIN Admin</title>
+<style>
+:root{--sand:#F7F5EF;--maroon:#521C32;--maroon2:#8B5267;--grey:#EAE7E1;--green:#188B59;--red:#D94A50}
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif}
+body{background:var(--sand);color:#2b1a21;max-width:760px;margin:0 auto;padding:18px 14px 60px}
+h1{color:var(--maroon);letter-spacing:2px;font-size:26px;margin-bottom:4px}
+h2{color:var(--maroon);font-size:17px;margin-bottom:12px}
+.card{background:#fff;border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 4px 16px rgba(82,28,50,.07)}
+input{width:100%;padding:13px;border:1.5px solid var(--grey);border-radius:12px;font-size:16px;margin-bottom:10px}
+button{border:0;border-radius:12px;padding:11px 16px;font-weight:700;cursor:pointer;background:var(--maroon);color:#fff}
+button.ghost{background:var(--grey);color:var(--maroon)}
+button.green{background:var(--green)}button.red{background:var(--red)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{background:var(--sand);border-radius:14px;padding:14px;text-align:center}
+.stat b{font-size:24px;color:var(--maroon);display:block}
+.stat span{font-size:12px;color:var(--maroon2);text-transform:uppercase;letter-spacing:.5px}
+.list>div{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--grey);font-size:14px;flex-wrap:wrap}
+.list>div:last-child{border:0}
+.muted{color:#8a7a80;font-size:13px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.tabs button{background:#fff;color:var(--maroon);border:1.5px solid var(--grey)}
+.tabs button.on{background:var(--maroon);color:#fff}
+.chat{height:40vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:78%;padding:10px 14px;border-radius:16px;font-size:14px}
+.msg.me{align-self:flex-end;background:var(--maroon);color:#fff}
+.msg.them{align-self:flex-start;background:var(--grey)}
+.hidden{display:none!important}
+.toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--maroon);color:#fff;padding:11px 20px;border-radius:30px;font-size:14px;font-weight:600;display:none;z-index:50}
+.small{padding:7px 12px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="toast" id="toast"></div>
+
+<section id="loginView" style="max-width:380px;margin:60px auto">
+  <h1 style="text-align:center">T COIN</h1>
+  <p class="muted" style="text-align:center;margin-bottom:24px">Admin Panel</p>
+  <div class="card">
+    <input id="adminPass" type="password" placeholder="Admin Password" autocomplete="current-password">
+    <button id="loginBtn" style="width:100%">Open Admin Panel</button>
+  </div>
+</section>
+
+<div id="panelView" class="hidden">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <div><h1>T COIN</h1><p class="muted">Admin Panel</p></div>
+    <button class="ghost" id="logoutBtn">Log Out</button>
+  </div>
+  <div class="tabs">
+    <button data-tab="dash" class="on">Dashboard</button>
+    <button data-tab="users">Users</button>
+    <button data-tab="requests">Requests</button>
+    <button data-tab="chat">Support Chat</button>
+  </div>
+
+  <section id="tab-dash">
+    <div class="card"><h2>Overview</h2><div class="stats" id="stats"></div></div>
+    <div class="card"><h2>Current Round</h2><div class="list" id="roundInfo"></div>
+      <p class="muted" style="margin-top:10px">Results are fair and locked before each round starts. Admin cannot change results.</p></div>
+  </section>
+
+  <section id="tab-users" class="hidden">
+    <div class="card">
+      <h2>Users</h2>
+      <input id="userSearch" placeholder="Search by User ID or username">
+      <div class="list" id="userList"></div>
+    </div>
+  </section>
+
+  <section id="tab-requests" class="hidden">
+    <div class="card"><h2>Add Coin Requests</h2><div class="list" id="reqList"></div></div>
+  </section>
+
+  <section id="tab-chat" class="hidden">
+    <div class="card"><h2>Support Inbox</h2><div class="list" id="threadList"></div></div>
+    <div class="card hidden" id="chatCard">
+      <h2 id="chatTitle">Chat</h2>
+      <div class="chat" id="chatBox"></div>
+      <div class="row" style="margin-top:12px">
+        <input id="chatText" placeholder="Reply to user..." style="margin:0">
+        <button id="chatSend" style="flex:0 0 92px">Send</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let chatUserId = null;
+function toast(m){ const t=$('toast'); t.textContent=m; t.style.display='block'; setTimeout(()=>t.style.display='none',3000); }
+async function api(path, opts){
+  const r = await fetch(path, Object.assign({headers:{'Content-Type':'application/json'}}, opts||{}));
+  const d = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.error || 'Something went wrong.');
+  return d;
+}
+const post = (p,b) => api(p,{method:'POST',body:JSON.stringify(b||{})});
+const esc = s => String(s).replace(/</g,'&lt;');
+
+$('loginBtn').onclick = async () => {
+  try { await post('/api/admin/login', {password:$('adminPass').value}); showPanel(); }
+  catch(e){ toast(e.message); }
+};
+$('adminPass').addEventListener('keydown', e => { if(e.key==='Enter') $('loginBtn').click(); });
+$('logoutBtn').onclick = async () => { await post('/api/admin/logout'); location.reload(); };
+
+function showPanel(){
+  $('loginView').classList.add('hidden'); $('panelView').classList.remove('hidden');
+  loadStats(); loadUsers(); loadRequests(); loadThreads();
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');
+  ['dash','users','requests','chat'].forEach(t =>
+    $('tab-'+t).classList.toggle('hidden', t !== b.dataset.tab));
+  if(b.dataset.tab==='dash') loadStats();
+  if(b.dataset.tab==='users') loadUsers();
+  if(b.dataset.tab==='requests') loadRequests();
+  if(b.dataset.tab==='chat') loadThreads();
+});
+
+async function loadStats(){
+  try {
+    const s = await api('/api/admin/stats');
+    $('stats').innerHTML =
+      [['Total Users',s.totalUsers],['Active Users',s.activeUsers],['Suspended',s.suspendedUsers],
+       ['Coins in Circulation',s.coinsInCirculation],['Pending Requests',s.pendingRequests],
+       ['Unread Messages',s.unreadMessages],['Total Bets',s.totalBets]]
+      .map(x=>'<div class="stat"><b>'+x[1]+'</b><span>'+x[0]+'</span></div>').join('');
+    $('roundInfo').innerHTML =
+      '<div><span>Round</span><strong>#'+s.currentRound.id+'</strong></div>'+
+      '<div><span>Time Left</span><strong>'+s.currentRound.secondsLeft+'s'+(s.currentRound.locked?' (Locked)':'')+'</strong></div>'+
+      '<div><span>Bets This Round</span><strong>'+s.currentRoundBets.count+'</strong></div>'+
+      '<div><span>Coins on BIG / SMALL</span><strong>'+s.currentRoundBets.big+' / '+s.currentRoundBets.small+'</strong></div>'+
+      '<div><span>Last Results</span><strong>'+s.lastResults.map(r=>r.result).join(', ')+'</strong></div>';
+  } catch(e){ toast(e.message); }
+}
+
+async function loadUsers(){
+  try {
+    const q = encodeURIComponent($('userSearch').value || '');
+    const d = await api('/api/admin/users?q=' + q);
+    $('userList').innerHTML = d.users.length ? d.users.map(u =>
+      '<div><span><strong>'+esc(u.username)+'</strong> ('+u.id+')<br>'+
+      '<span class="muted">'+u.balance+' T Coins &middot; '+u.status+' &middot; Rounds '+u.totalRounds+' &middot; Wins '+u.totalWins+'</span></span>'+
+      '<span style="display:flex;gap:6px;flex-wrap:wrap">'+
+      '<button class="small green" onclick="adjust(\''+u.id+'\',1)">+ Coins</button>'+
+      '<button class="small red" onclick="adjust(\''+u.id+'\',-1)">- Coins</button>'+
+      '<button class="small ghost" onclick="toggleSuspend(\''+u.id+'\','+(u.status!=='SUSPENDED')+')">'+
+        (u.status==='SUSPENDED'?'Activate':'Suspend')+'</button></span></div>').join('')
+      : '<div><span class="muted">No users found.</span></div>';
+  } catch(e){ toast(e.message); }
+}
+$('userSearch').addEventListener('input', loadUsers);
+window.adjust = async (userId, sign) => {
+  const amt = prompt(sign > 0 ? 'How many T Coins to add?' : 'How many T Coins to deduct?');
+  if(!amt) return;
+  const reason = prompt('Reason (shown in user history):', sign > 0 ? 'Coins added by admin' : 'Coins deducted by admin') || '';
+  try { const d = await post('/api/admin/adjust', {userId, amount: sign*Math.abs(Math.floor(Number(amt))), reason});
+    toast('Done. New balance: ' + d.balance); loadUsers(); loadStats();
+  } catch(e){ toast(e.message); }
+};
+window.toggleSuspend = async (userId, suspend) => {
+  try { await post('/api/admin/suspend', {userId, suspend}); loadUsers(); }
+  catch(e){ toast(e.message); }
+};
+
+async function loadRequests(){
+  try {
+    const d = await api('/api/admin/requests');
+    $('reqList').innerHTML = d.requests.length ? d.requests.map(r =>
+      '<div><span><strong>'+esc(r.username)+'</strong> ('+r.userId+') wants <strong>'+r.amount+' T Coins</strong><br>'+
+      '<span class="muted">'+r.id+' &middot; '+new Date(r.at).toLocaleString()+' &middot; '+r.status+'</span></span>'+
+      (r.status==='PENDING'
+        ? '<span style="display:flex;gap:6px"><button class="small green" onclick="reqAction(\''+r.id+'\',true)">Approve</button>'+
+          '<button class="small red" onclick="reqAction(\''+r.id+'\',false)">Reject</button></span>' : '')+
+      '</div>').join('')
+      : '<div><span class="muted">No requests yet.</span></div>';
+  } catch(e){ toast(e.message); }
+}
+window.reqAction = async (requestId, approve) => {
+  try { await post('/api/admin/request-action', {requestId, approve});
+    toast(approve ? 'Approved. Coins added.' : 'Rejected.'); loadRequests(); loadStats();
+  } catch(e){ toast(e.message); }
+};
+
+async function loadThreads(){
+  try {
+    const d = await api('/api/admin/threads');
+    $('threadList').innerHTML = d.threads.length ? d.threads.map(t =>
+      '<div><span><strong>'+esc(t.username)+'</strong> ('+t.userId+')'+
+      (t.unread?' <strong style="color:var(--red)">'+t.unread+' new</strong>':'')+
+      '<br><span class="muted">'+esc(t.last.slice(0,70))+'</span></span>'+
+      '<button class="small" onclick="openChat(\''+t.userId+'\',\''+esc(t.username)+'\')">Open Chat</button></div>').join('')
+      : '<div><span class="muted">No conversations yet.</span></div>';
+  } catch(e){ toast(e.message); }
+}
+window.openChat = async (userId, username) => {
+  chatUserId = userId;
+  $('chatCard').classList.remove('hidden');
+  $('chatTitle').textContent = 'Chat with ' + username + ' (' + userId + ')';
+  loadChat();
+};
+async function loadChat(){
+  if(!chatUserId) return;
+  try {
+    const d = await api('/api/admin/chat?userId=' + encodeURIComponent(chatUserId));
+    $('chatBox').innerHTML = d.messages.map(m =>
+      '<div class="msg '+(m.from==='admin'?'me':'them')+'">'+esc(m.text)+'</div>').join('');
+    $('chatBox').scrollTop = $('chatBox').scrollHeight;
+  } catch(e){}
+}
+$('chatSend').onclick = async () => {
+  const text = $('chatText').value.trim(); if(!text || !chatUserId) return;
+  try { await post('/api/admin/chat', {userId:chatUserId, text}); $('chatText').value=''; loadChat(); }
+  catch(e){ toast(e.message); }
+};
+
+(async () => { try { await api('/api/admin/stats'); showPanel(); } catch(e){} })();
+setInterval(() => { if(!$('panelView').classList.contains('hidden')){ loadStats(); if(chatUserId) loadChat(); } }, 6000);
+</script>
+</body>
+</html>

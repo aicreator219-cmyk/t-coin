@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>T COIN</title>
+<style>
+:root{--sand:#F7F5EF;--white:#fff;--maroon:#521C32;--maroon2:#8B5267;--grey:#EAE7E1;--green:#188B59;--red:#D94A50;--ink:#2b1a21}
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+body{background:var(--sand);color:var(--ink);max-width:480px;margin:0 auto;min-height:100vh;padding-bottom:84px}
+header{background:var(--maroon);color:#fff;padding:18px 20px 22px;border-radius:0 0 24px 24px}
+header .brand{font-size:26px;font-weight:800;letter-spacing:2px}
+header .sub{opacity:.8;font-size:13px;margin-top:2px}
+.balance-card{background:var(--white);margin:-14px 16px 0;border-radius:18px;padding:16px 18px;box-shadow:0 8px 24px rgba(82,28,50,.12);display:flex;justify-content:space-between;align-items:center}
+.balance-card .amt{font-size:28px;font-weight:800;color:var(--maroon)}
+.balance-card .lbl{font-size:12px;color:var(--maroon2);text-transform:uppercase;letter-spacing:1px}
+.card{background:var(--white);margin:16px;border-radius:18px;padding:18px;box-shadow:0 4px 16px rgba(82,28,50,.07)}
+h2{font-size:17px;color:var(--maroon);margin-bottom:12px}
+.row{display:flex;gap:12px}.row>*{flex:1}
+button{border:0;border-radius:14px;padding:14px;font-size:16px;font-weight:700;cursor:pointer}
+.btn{background:var(--maroon);color:#fff;width:100%}
+.btn:active{opacity:.85}
+.big-btn{background:var(--green);color:#fff;font-size:22px;padding:22px 0}
+.small-btn{background:var(--red);color:#fff;font-size:22px;padding:22px 0}
+.ghost{background:var(--grey);color:var(--maroon)}
+input{width:100%;padding:14px;border:1.5px solid var(--grey);border-radius:14px;font-size:16px;background:#fff;margin-bottom:12px}
+input:focus{outline:2px solid var(--maroon2)}
+.chips{display:flex;gap:8px;margin:12px 0}
+.chip{flex:1;background:var(--grey);color:var(--maroon);padding:10px 0;font-size:15px}
+.chip.on{background:var(--maroon);color:#fff}
+.timer{font-size:40px;font-weight:800;text-align:center;color:var(--maroon)}
+.muted{color:#8a7a80;font-size:13px}
+.center{text-align:center}
+.results{display:flex;gap:6px;flex-wrap:wrap}
+.dot{width:34px;height:34px;border-radius:50%;color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.dot.B{background:var(--green)}.dot.S{background:var(--red)}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:#fff;display:flex;border-top:1px solid var(--grey);padding:8px 0 calc(8px + env(safe-area-inset-bottom));z-index:10}
+nav button{flex:1;background:none;color:#9b8a90;font-size:12px;padding:6px 0;border-radius:0}
+nav button.on{color:var(--maroon)}
+nav .ic{display:block;font-size:20px;margin-bottom:2px}
+.list div{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--grey);font-size:14px}
+.list div:last-child{border:0}
+.pos{color:var(--green);font-weight:700}.neg{color:var(--red);font-weight:700}
+.modal{position:fixed;inset:0;background:rgba(43,26,33,.55);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.modal.open{display:flex}
+.sheet{background:#fff;width:100%;max-width:480px;border-radius:24px 24px 0 0;padding:22px;max-height:88vh;overflow:auto}
+.chat{height:46vh;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:6px 0}
+.msg{max-width:78%;padding:10px 14px;border-radius:16px;font-size:14px;line-height:1.4}
+.msg.me{align-self:flex-end;background:var(--maroon);color:#fff;border-bottom-right-radius:4px}
+.msg.them{align-self:flex-start;background:var(--grey);border-bottom-left-radius:4px}
+.toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:var(--maroon);color:#fff;padding:12px 20px;border-radius:30px;font-size:14px;font-weight:600;z-index:50;display:none;max-width:92%;text-align:center}
+.win-pop{text-align:center;padding:10px 0}
+.win-pop .big{font-size:34px;font-weight:800}
+.progress{height:10px;background:var(--grey);border-radius:6px;overflow:hidden;margin:8px 0}
+.progress i{display:block;height:100%;background:var(--green)}
+.hidden{display:none!important}
+.auth{padding:26px 20px}
+.auth h1{font-size:34px;color:var(--maroon);letter-spacing:2px;text-align:center;margin:26px 0 4px}
+.link{background:none;color:var(--maroon2);font-size:14px;width:100%;padding:10px}
+</style>
+</head>
+<body>
+<div class="toast" id="toast"></div>
+
+<!-- AUTH -->
+<section id="authView" class="auth hidden">
+  <h1>T COIN</h1>
+  <p class="center muted" style="margin-bottom:26px">BIG &amp; SMALL &middot; Fair Game Play</p>
+  <input id="authUser" placeholder="Username" autocomplete="username">
+  <input id="authPass" type="password" placeholder="Password" autocomplete="current-password">
+  <button class="btn" id="authBtn">Log In</button>
+  <button class="link" id="authToggle">New here? Create account</button>
+  <p class="center muted">New users get 10 free T Coins.<br>T Coins are virtual game coins only.</p>
+</section>
+
+<!-- APP -->
+<div id="appView" class="hidden">
+  <header>
+    <div class="brand">T COIN</div>
+    <div class="sub"><span id="headUser"></span> &middot; <span id="headId"></span> &middot; Level <span id="headLevel"></span></div>
+  </header>
+  <div class="balance-card">
+    <div><div class="lbl">T Coin Balance</div><div class="amt" id="balance">0</div></div>
+    <div style="text-align:right"><div class="lbl">Win Streak</div><div class="amt" id="streak" style="font-size:22px">0</div></div>
+  </div>
+
+  <!-- HOME / GAME -->
+  <main id="page-home">
+    <div class="card">
+      <div class="row" style="align-items:center">
+        <div><div class="muted">Round</div><strong id="roundId">-</strong></div>
+        <div class="timer" id="timer">2:00</div>
+        <div style="text-align:right"><div class="muted">Status</div><strong id="roundStatus">Open</strong></div>
+      </div>
+      <div class="chips" id="chips"></div>
+      <input id="betAmount" type="number" min="1" value="1" inputmode="numeric">
+      <p class="muted" style="margin:-6px 0 12px">Minimum amount: 1 T Coin &middot; Win gets 2x</p>
+      <div class="row">
+        <button class="big-btn" id="betBig">BIG</button>
+        <button class="small-btn" id="betSmall">SMALL</button>
+      </div>
+      <p class="center muted" style="margin-top:12px">Fair Game Play &middot; 50/50 &middot; Result is locked before the round starts. No bet can change it.</p>
+      <p class="center" id="myBet" style="margin-top:8px;font-weight:700;color:var(--maroon)"></p>
+    </div>
+    <div class="card">
+      <h2>Last 10 Results</h2>
+      <div class="results" id="lastResults"></div>
+    </div>
+    <div class="card">
+      <h2>Bonuses</h2>
+      <p class="muted">Play 5 days in a row to get +10 T Coins.</p>
+      <div class="progress"><i id="dayBar" style="width:0%"></i></div>
+      <p class="muted" id="dayText">Progress: 0/5 days</p>
+      <button class="btn" id="claimDay" style="margin-top:10px" disabled>Claim +10 T Coins</button>
+      <p class="muted" style="margin-top:14px">Win Streak Bonus: 3 wins in a row = +5, 10 wins = +20, 15 wins = +500 T Coins (auto-credited).</p>
+    </div>
+    <div class="card">
+      <h2>Missions</h2>
+      <div class="list" id="missions"></div>
+    </div>
+    <div class="card">
+      <h2>Leaderboard</h2>
+      <div class="list" id="leaderboard"></div>
+    </div>
+  </main>
+
+  <!-- WALLET -->
+  <main id="page-wallet" class="hidden">
+    <div class="card">
+      <h2>Wallet</h2>
+      <div class="row">
+        <button class="btn" id="addCoinBtn">Add Coin</button>
+        <button class="ghost" id="tOutBtn">T Out Coin</button>
+      </div>
+      <p class="muted" style="margin-top:12px">Add Coin sends a request and opens chat with admin. T Out Coin opens chat with admin directly.</p>
+    </div>
+    <div class="card"><h2>Transactions</h2><div class="list" id="txList"></div></div>
+  </main>
+
+  <!-- HISTORY -->
+  <main id="page-history" class="hidden">
+    <div class="card"><h2>Game History</h2><div class="list" id="histList"></div></div>
+  </main>
+
+  <!-- PROFILE -->
+  <main id="page-profile" class="hidden">
+    <div class="card"><h2>Profile</h2><div class="list" id="profileList"></div></div>
+    <div class="card">
+      <h2>Change Password</h2>
+      <input id="curPass" type="password" placeholder="Current password">
+      <input id="newPass" type="password" placeholder="New password">
+      <button class="btn" id="changePassBtn">Change Password</button>
+    </div>
+    <div class="card"><button class="ghost" id="logoutBtn" style="width:100%">Log Out</button></div>
+  </main>
+
+  <nav id="bottomNav">
+    <button data-page="home" class="on"><span class="ic">&#8962;</span>Home</button>
+    <button data-page="home"><span class="ic">&#9824;</span>Game</button>
+    <button data-page="wallet"><span class="ic">&#128179;</span>Wallet</button>
+    <button data-page="history"><span class="ic">&#128220;</span>History</button>
+    <button data-page="profile"><span class="ic">&#128100;</span>Profile</button>
+  </nav>
+</div>
+
+<!-- ADD COIN SHEET -->
+<div class="modal" id="addModal"><div class="sheet">
+  <h2>Add T Coins</h2>
+  <input id="addAmount" type="number" min="1" placeholder="How many T Coins?" inputmode="numeric">
+  <button class="btn" id="addSubmit">Send Request &amp; Chat with Admin</button>
+  <button class="link" data-close>Cancel</button>
+</div></div>
+
+<!-- CHAT SHEET -->
+<div class="modal" id="chatModal"><div class="sheet">
+  <h2>Support Chat</h2>
+  <div class="chat" id="chatBox"></div>
+  <div class="row" style="margin-top:10px">
+    <input id="chatText" placeholder="Write a message..." style="margin:0">
+    <button class="btn" id="chatSend" style="width:92px">Send</button>
+  </div>
+  <button class="link" data-close>Close</button>
+</div></div>
+
+<!-- RESULT SHEET -->
+<div class="modal" id="resultModal"><div class="sheet win-pop">
+  <div class="big" id="resultTitle"></div>
+  <p class="muted" id="resultSub" style="margin:8px 0 16px"></p>
+  <button class="btn" data-close>Play Next Round</button>
+</div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let me = null, signupMode = false, lastRoundId = null, seenSettled = new Set();
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.style.display='block'; setTimeout(()=>t.style.display='none',3200); }
+async function api(path, opts){
+  const r = await fetch(path, Object.assign({headers:{'Content-Type':'application/json'}}, opts||{}));
+  const data = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(data.error || 'Something went wrong.');
+  return data;
+}
+const post = (path, body) => api(path, {method:'POST', body:JSON.stringify(body||{})});
+
+/* auth */
+$('authToggle').onclick = () => { signupMode=!signupMode;
+  $('authBtn').textContent = signupMode ? 'Create Account' : 'Log In';
+  $('authToggle').textContent = signupMode ? 'Already have an account? Log in' : 'New here? Create account'; };
+$('authBtn').onclick = async () => {
+  try {
+    const d = await post(signupMode ? '/api/signup' : '/api/login',
+      {username:$('authUser').value, password:$('authPass').value});
+    me = d.user; showApp();
+    if(d.welcome) toast('Welcome to T COIN! You have received 10 T Coins.');
+  } catch(e){ toast(e.message); }
+};
+$('logoutBtn').onclick = async () => { await post('/api/logout'); location.reload(); };
+$('changePassBtn').onclick = async () => {
+  try { await post('/api/change-password', {current:$('curPass').value, next:$('newPass').value});
+    toast('Password changed.'); $('curPass').value=''; $('newPass').value='';
+  } catch(e){ toast(e.message); }
+};
+
+function showApp(){
+  $('authView').classList.add('hidden'); $('appView').classList.remove('hidden');
+  renderMe(); refreshGame(); refreshLists();
+}
+function renderMe(){
+  if(!me) return;
+  $('headUser').textContent = me.username; $('headId').textContent = me.id;
+  $('headLevel').textContent = me.level; $('balance').textContent = me.balance;
+  $('streak').textContent = me.winStreak;
+  $('dayBar').style.width = Math.min(100, me.playStreakDays/5*100) + '%';
+  $('dayText').textContent = 'Progress: ' + Math.min(5,me.playStreakDays) + '/5 days';
+  $('claimDay').disabled = !me.fiveDayBonusClaimable;
+  $('missions').innerHTML =
+    '<div><span>Win 5 rounds total</span><strong>'+Math.min(5,me.totalWins)+'/5</strong></div>'+
+    '<div><span>Play 10 rounds</span><strong>'+Math.min(10,me.totalRounds)+'/10</strong></div>'+
+    '<div><span>3 wins in a row</span><strong>'+Math.min(3,me.bestStreak)+'/3</strong></div>'+
+    '<div><span>Reach Level 3</span><strong>'+Math.min(3,me.level)+'/3</strong></div>';
+  $('profileList').innerHTML =
+    '<div><span>User ID</span><strong>'+me.id+'</strong></div>'+
+    '<div><span>Username</span><strong>'+me.username+'</strong></div>'+
+    '<div><span>Balance</span><strong>'+me.balance+' T Coins</strong></div>'+
+    '<div><span>Total Rounds</span><strong>'+me.totalRounds+'</strong></div>'+
+    '<div><span>Total Wins</span><strong>'+me.totalWins+'</strong></div>'+
+    '<div><span>Account Status</span><strong>'+me.status+'</strong></div>'+
+    '<div><span>Joined</span><strong>'+new Date(me.createdAt).toLocaleDateString()+'</strong></div>';
+}
+async function refreshMe(){ try{ me = (await api('/api/me')).user; renderMe(); }catch(e){} }
+
+/* game */
+const chipsEl = $('chips');
+[1,2,5,10,50].forEach(v=>{
+  const b=document.createElement('button'); b.className='chip'+(v===1?' on':''); b.textContent=v;
+  b.onclick=()=>{ $('betAmount').value=v;
+    [...chipsEl.children].forEach(c=>c.classList.remove('on')); b.classList.add('on'); };
+  chipsEl.appendChild(b);
+});
+async function bet(pick){
+  try {
+    const amount = Math.floor(Number($('betAmount').value));
+    await post('/api/bet', {pick, amount});
+    toast('Your pick: ' + pick + ' - ' + amount + ' T Coins placed.');
+    refreshMe(); refreshGame();
+  } catch(e){ toast(e.message); }
+}
+$('betBig').onclick = () => bet('BIG');
+$('betSmall').onclick = () => bet('SMALL');
+$('claimDay').onclick = async () => {
+  try { await post('/api/claim-five-day'); toast('+10 T Coins added.'); refreshMe(); }
+  catch(e){ toast(e.message); }
+};
+
+async function refreshGame(){
+  try {
+    const g = await api('/api/game');
+    if(lastRoundId !== null && g.round.id !== lastRoundId){ checkResult(); refreshMe(); refreshLists(); }
+    lastRoundId = g.round.id;
+    $('roundId').textContent = '#' + g.round.id;
+    const s = g.round.secondsLeft;
+    $('timer').textContent = Math.floor(s/60) + ':' + String(s%60).padStart(2,'0');
+    $('roundStatus').textContent = g.round.locked ? 'Locked' : 'Open';
+    $('roundStatus').style.color = g.round.locked ? 'var(--red)' : 'var(--green)';
+    $('betBig').disabled = $('betSmall').disabled = g.round.locked;
+    $('betBig').style.opacity = $('betSmall').style.opacity = g.round.locked ? .5 : 1;
+    $('myBet').textContent = g.myBets.length
+      ? 'Your pick: ' + g.myBets.map(b=>b.pick+' ('+b.amount+')').join(', ') : '';
+    $('lastResults').innerHTML = g.lastResults.map(r =>
+      '<div class="dot '+(r.result==='BIG'?'B':'S')+'" title="Round '+r.id+'">'+(r.result==='BIG'?'BIG':'SML')+'</div>').join('');
+  } catch(e){}
+}
+async function checkResult(){
+  try {
+    const h = await api('/api/history');
+    for(const p of h.predictions){
+      if(p.settled && !seenSettled.has(p.roundId + p.pick + p.amount)){
+        seenSettled.add(p.roundId + p.pick + p.amount);
+        if(p.roundId === lastRoundId - 1){
+          $('resultTitle').textContent = p.won ? 'You Win +' + p.payout + ' T Coins' : 'You Lose -' + p.amount + ' T Coins';
+          $('resultTitle').style.color = p.won ? 'var(--green)' : 'var(--red)';
+          $('resultSub').textContent = 'Result: ' + p.result + ' - Your pick: ' + p.pick;
+          $('resultModal').classList.add('open');
+        }
+      }
+    }
+  } catch(e){}
+}
+async function refreshLists(){
+  try {
+    const h = await api('/api/history');
+    $('txList').innerHTML = h.transactions.length ? h.transactions.map(t =>
+      '<div><span>'+t.description+'<br><span class="muted">'+new Date(t.at).toLocaleString()+'</span></span>'+
+      '<span class="'+(t.amount>=0?'pos':'neg')+'">'+(t.amount>=0?'+':'')+t.amount+'</span></div>').join('')
+      : '<div><span class="muted">No transactions yet.</span></div>';
+    $('histList').innerHTML = h.predictions.length ? h.predictions.map(p =>
+      '<div><span>Round #'+p.roundId+' - '+p.pick+' ('+p.amount+')<br><span class="muted">'+
+      (p.settled ? 'Result: '+p.result : 'Waiting for result')+'</span></span>'+
+      (p.settled ? '<span class="'+(p.won?'pos':'neg')+'">'+(p.won?'You Win +'+p.payout:'You Lose -'+p.amount)+'</span>' : '<span class="muted">Live</span>')+
+      '</div>').join('') : '<div><span class="muted">No games played yet.</span></div>';
+    const lb = await api('/api/leaderboard');
+    $('leaderboard').innerHTML = lb.leaderboard.length ? lb.leaderboard.map(r =>
+      '<div><span>#'+r.rank+' '+r.username+'</span><strong>'+r.balance+' T Coins</strong></div>').join('')
+      : '<div><span class="muted">No players yet.</span></div>';
+  } catch(e){}
+}
+
+/* wallet / chat */
+$('addCoinBtn').onclick = () => $('addModal').classList.add('open');
+$('tOutBtn').onclick = () => openChat('Hello admin, I want to talk about T Out Coin.');
+$('addSubmit').onclick = async () => {
+  try {
+    const amount = Math.floor(Number($('addAmount').value));
+    await post('/api/request', {amount});
+    $('addModal').classList.remove('open');
+    toast('Request sent. Chat with admin now.');
+    openChat('');
+  } catch(e){ toast(e.message); }
+};
+async function openChat(prefill){
+  $('chatModal').classList.add('open');
+  if(prefill) $('chatText').value = prefill;
+  loadChat();
+}
+async function loadChat(){
+  try {
+    const d = await api('/api/chat');
+    $('chatBox').innerHTML = d.messages.length ? d.messages.map(m =>
+      '<div class="msg '+(m.from==='user'?'me':'them')+'">'+m.text.replace(/</g,'&lt;')+'</div>').join('')
+      : '<p class="muted center">No messages yet. Say hello to admin.</p>';
+    $('chatBox').scrollTop = $('chatBox').scrollHeight;
+  } catch(e){}
+}
+$('chatSend').onclick = async () => {
+  const text = $('chatText').value.trim(); if(!text) return;
+  try { await post('/api/chat', {text}); $('chatText').value=''; loadChat(); }
+  catch(e){ toast(e.message); }
+};
+document.querySelectorAll('[data-close]').forEach(b =>
+  b.onclick = () => b.closest('.modal').classList.remove('open'));
+
+/* bottom nav */
+document.querySelectorAll('#bottomNav button').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('#bottomNav button').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    ['home','wallet','history','profile'].forEach(p =>
+      $('page-'+p).classList.toggle('hidden', p !== b.dataset.page));
+    if(b.dataset.page !== 'home') refreshLists();
+    window.scrollTo(0,0);
+  };
+});
+
+/* boot */
+(async () => {
+  try { me = (await api('/api/me')).user; showApp(); }
+  catch(e){ $('authView').classList.remove('hidden'); }
+  setInterval(() => { if(me) refreshGame(); }, 1000);
+  setInterval(() => { if(me && $('chatModal').classList.contains('open')) loadChat(); }, 4000);
+})();
+</script>
+</body>
+</html>
