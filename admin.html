@@ -226,7 +226,7 @@ async function loadStats(){
       ? 'Data storage: Supabase (permanent) - users and coins stay safe after restart.'
       : s.storage === 'local-file'
       ? 'Data storage: Local file (temporary) - data can reset on restart. Add SUPABASE_URL and SUPABASE_KEY on Render for permanent data.'
-      : 'Data storage: Supabase connection problem - check SUPABASE_URL / SUPABASE_KEY and the tcoin_state table.';
+      : 'Data storage: Supabase connection problem - check SUPABASE_URL / SUPABASE_KEY and the tcoin_state table.' + (s.storageError ? ' Error: ' + s.storageError : '');
     $('stats').innerHTML =
       [['Total Users',s.totalUsers],['New Users Today',s.newUsersToday],
        ['Coins in Wallets',s.totalCoinsInWallets],['Rounds Today',s.roundsToday],

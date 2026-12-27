@@ -18,11 +18,12 @@ const LOCK_MS = 10000;   // bets close in last 10 seconds
    restarts/redeploys do NOT delete users or coins.
    Without those env vars it falls back to the local data.json file
    (temporary on Render free plan). */
-const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
-const SUPABASE_KEY = process.env.SUPABASE_KEY || '';
+const SUPABASE_URL = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+const SUPABASE_KEY = (process.env.SUPABASE_KEY || '').trim();
 const USE_SUPABASE = !!(SUPABASE_URL && SUPABASE_KEY);
 let db;
 let storageStatus = USE_SUPABASE ? 'supabase-connecting' : 'local-file';
+let storageError = ''; // last Supabase error (HTTP status + short text, never the key)
 
 function normalizeDb() {
   if (!db || typeof db !== 'object') {
@@ -44,7 +45,12 @@ function loadLocalDb() {
   normalizeDb();
 }
 function supabaseHeaders(extra) {
-  return Object.assign({ apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }, extra || {});
+  // New sb_secret_/sb_publishable_ keys must go ONLY in the apikey header;
+  // sending them as Authorization: Bearer makes PostgREST reject the call.
+  // Old JWT keys (eyJ...) still need the Bearer header.
+  const h = { apikey: SUPABASE_KEY };
+  if (SUPABASE_KEY.startsWith('eyJ')) h.Authorization = 'Bearer ' + SUPABASE_KEY;
+  return Object.assign(h, extra || {});
 }
 async function supabaseLoad() {
   const r = await fetch(SUPABASE_URL + '/rest/v1/tcoin_state?id=eq.1&select=data',
@@ -66,9 +72,9 @@ async function supabaseSaveNow() {
       body: JSON.stringify({ id: 1, data: db })
     });
     if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text()).slice(0, 200));
-    storageStatus = 'supabase';
+    storageStatus = 'supabase'; storageError = '';
   } catch (e) {
-    storageStatus = 'supabase-error';
+    storageStatus = 'supabase-error'; storageError = String(e.message || e).slice(0, 250);
     supaDirty = true; // retry on next change / periodic retry
     console.error('Supabase save failed:', e.message);
   } finally {
@@ -95,10 +101,10 @@ async function initDb() {
     } else {
       console.log('Storage: Supabase empty, uploading current data');
     }
-    storageStatus = 'supabase';
+    storageStatus = 'supabase'; storageError = '';
     supaDirty = true; await supabaseSaveNow();
   } catch (e) {
-    storageStatus = 'supabase-error';
+    storageStatus = 'supabase-error'; storageError = String(e.message || e).slice(0, 250);
     console.error('Supabase load failed, using local file for now:', e.message);
     console.error('Check SUPABASE_URL / SUPABASE_KEY and that table tcoin_state exists (see supabase-setup.sql).');
   }
@@ -443,6 +449,7 @@ async function api(req, res, url) {
       return sendJson(res, 200, {
         gamePaused: !!db.gamePaused,
         storage: storageStatus,
+        storageError: storageError,
         totalCoinsInWallets: db.users.reduce((s, u) => s + u.balance, 0),
         roundsToday: new Set(todayBets.map(x => x.roundId)).size,
         betsToday: todayBets.length,
