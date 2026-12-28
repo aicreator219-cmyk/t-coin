@@ -410,6 +410,37 @@ html.dark body.vip .how-box,html.dark body.vvip .how-box,html.dark body.vip .det
 html.dark body.vip .pick-detail,html.dark body.vvip .pick-detail,html.dark body.vip .notif-row,html.dark body.vvip .notif-row{
   background:rgba(255,255,255,.08)}
 @media (prefers-reduced-motion:reduce){.broadcast-sheet{animation:none}.switch i{transition:none}}
+
+/* ===== place / play buttons green; two-option picks green + red ===== */
+/* main action of every game: FLIP, ROLL, Place Bet (BIG/SMALL are the action themselves) */
+#flipBtn,#rollBtn,#numBetBtn{background:linear-gradient(160deg,#22a06b,var(--green) 55%,#0f6b43);color:#fff;
+  font-size:19px;padding:17px;letter-spacing:.6px;box-shadow:0 10px 24px rgba(24,139,89,.38),inset 0 1px 0 rgba(255,255,255,.45)}
+#flipBtn:active,#rollBtn:active,#numBetBtn:active{opacity:.88}
+/* membership glass: same green, glossy shine on top, crown stays */
+body.vip #flipBtn,body.vvip #flipBtn,body.vip #rollBtn,body.vvip #rollBtn,
+body.vip #numBetBtn,body.vvip #numBetBtn{
+  background:linear-gradient(160deg,#2fbf82,#188B59 48%,#0f6b43);color:#fff;
+  border:1px solid rgba(255,255,255,.65);
+  box-shadow:0 10px 24px rgba(24,139,89,.42),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -10px 18px rgba(0,0,0,.12)}
+/* Coin Flip two options, like BIG (green) / SMALL (red) */
+#coinPicks button{color:#fff;font-size:20px;padding:20px 0;opacity:.72}
+#coinPicks button[data-pick="HEAD"]{background:linear-gradient(160deg,#22a06b,var(--green) 55%,#0f6b43);
+  box-shadow:0 8px 20px rgba(24,139,89,.32)}
+#coinPicks button[data-pick="TAIL"]{background:linear-gradient(160deg,#e4656c,var(--red) 55%,#b02e35);
+  box-shadow:0 8px 20px rgba(217,74,80,.32)}
+#coinPicks button.on{opacity:1;border-color:#fff;outline:3px solid var(--maroon);
+  box-shadow:0 12px 26px rgba(82,28,50,.35)}
+body.vip #coinPicks button[data-pick="HEAD"],body.vvip #coinPicks button[data-pick="HEAD"]{
+  background:linear-gradient(160deg,#2fbf82,#188B59 48%,#0f6b43);color:#fff}
+body.vip #coinPicks button[data-pick="TAIL"],body.vvip #coinPicks button[data-pick="TAIL"]{
+  background:linear-gradient(160deg,#f2797f,#D94A50 48%,#b02e35);color:#fff}
+body.vip #coinPicks button.on,body.vvip #coinPicks button.on{border-color:#fff;outline:3px solid var(--glass-edge)}
+/* dark mode: green/red stay clear */
+html.dark #flipBtn,html.dark #rollBtn,html.dark #numBetBtn{
+  background:linear-gradient(160deg,#22a06b,var(--green) 55%,#0f6b43);color:#fff}
+html.dark #coinPicks button[data-pick="HEAD"]{background:linear-gradient(160deg,#22a06b,var(--green) 55%,#0f6b43);color:#fff}
+html.dark #coinPicks button[data-pick="TAIL"]{background:linear-gradient(160deg,#e4656c,var(--red) 55%,#b02e35);color:#fff}
+html.dark #coinPicks button.on{border-color:#fff;outline:3px solid #f0c9d6}
 </style>
 </head>
 <body>
