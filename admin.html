@@ -51,6 +51,12 @@ canvas{width:100%;height:auto;display:block}
 .refer-user-row{cursor:pointer}
 .refer-user-row:active{background:var(--sand)}
 @media (prefers-reduced-motion:reduce){.refer-stat{animation:none}}
+.avatar{width:40px;height:40px;border-radius:50%;object-fit:cover;flex:0 0 40px;background:var(--grey);
+  display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:var(--maroon);font-size:16px;overflow:hidden;vertical-align:middle}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.avatar.sm{width:32px;height:32px;flex-basis:32px;font-size:14px}
+.user-row{display:flex;align-items:center;gap:10px}
+.bc-thumb{width:90px;height:90px;object-fit:cover;border-radius:14px;flex:0 0 90px}
 
 </style>
 </head>
@@ -77,6 +83,7 @@ canvas{width:100%;height:auto;display:block}
     <button data-tab="requests">Requests<span class="badge hidden" id="reqBadge"></span></button>
     <button data-tab="membership">Membership<span class="badge hidden" id="memBadge"></span></button>
     <button data-tab="refer">Refer</button>
+    <button data-tab="broadcast">Broadcast</button>
     <button data-tab="chat">Support<span class="badge hidden" id="chatBadge"></span></button>
     <button data-tab="game">Game</button>
     <button data-tab="more">More</button>
@@ -173,6 +180,18 @@ canvas{width:100%;height:auto;display:block}
     <div class="card"><h2>Recent Refer Activity</h2><div class="list" id="referActivityList"></div></div>
   </section>
 
+  <section id="tab-broadcast" class="hidden">
+    <div class="card"><h2>Send Broadcast to All Users</h2>
+      <p class="muted" style="margin-bottom:10px">Write a message and/or choose a photo. It pops up big when a user opens the app or logs in, with an X button to close it. You can send many broadcasts - users see them one by one. It shows again on their next login.</p>
+      <textarea id="bcText" maxlength="1000" placeholder="Write your broadcast message..."></textarea>
+      <p class="muted" style="margin-bottom:8px">Photo (optional) - big photos are shrunk automatically:</p>
+      <input type="file" id="bcPhoto" accept="image/png,image/jpeg,image/webp,image/gif">
+      <div style="text-align:center"><img id="bcPreview" class="hidden" style="max-width:260px;width:100%;border-radius:16px;margin:0 auto 10px" alt=""></div>
+      <button id="bcSend" style="width:100%">Send Broadcast</button>
+    </div>
+    <div class="card"><h2>All Broadcasts</h2><div class="list" id="bcList"></div></div>
+  </section>
+
   <section id="tab-chat" class="hidden">
     <div class="card"><h2>Support Inbox</h2><div class="list" id="threadList"></div></div>
     <div class="card hidden" id="chatCard">
@@ -210,7 +229,7 @@ canvas{width:100%;height:auto;display:block}
 
 <script>
 const $ = id => document.getElementById(id);
-let chatUserId = null, gamePaused = false, detailUserId = null;
+let chatUserId = null, gamePaused = false, detailUserId = null, chatUserPhoto = '', chatUsername = '';
 function toast(m){ const t=$('toast'); t.textContent=m; t.style.display='block'; setTimeout(()=>t.style.display='none',3000); }
 async function api(path, opts){
   const r = await fetch(path, Object.assign({headers:{'Content-Type':'application/json'}}, opts||{}));
@@ -221,6 +240,10 @@ async function api(path, opts){
 const post = (p,b) => api(p,{method:'POST',body:JSON.stringify(b||{})});
 const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const when = t => new Date(t).toLocaleString();
+function avatarHtml(photo, name, cls){
+  const initial = esc(String(name || 'T').trim().charAt(0).toUpperCase() || 'T');
+  return '<span class="avatar ' + (cls||'') + '">' + (photo ? '<img src="' + photo + '" alt="">' : initial) + '</span>';
+}
 
 $('loginBtn').onclick = async () => {
   try { await post('/api/admin/login', {password:$('adminPass').value}); showPanel(); }
@@ -231,18 +254,19 @@ $('logoutBtn').onclick = async () => { await post('/api/admin/logout'); location
 
 function showPanel(){
   $('loginView').classList.add('hidden'); $('panelView').classList.remove('hidden');
-  loadStats(); loadUsers(); loadRequests(); loadMemberships(); loadRefer(); loadThreads(); loadAnnouncement(); loadGame(); loadMore();
+  loadStats(); loadUsers(); loadRequests(); loadMemberships(); loadRefer(); loadBroadcasts(); loadThreads(); loadAnnouncement(); loadGame(); loadMore();
 }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on'));
   b.classList.add('on');
-  ['dash','users','requests','membership','refer','chat','game','more'].forEach(t =>
+  ['dash','users','requests','membership','refer','broadcast','chat','game','more'].forEach(t =>
     $('tab-'+t).classList.toggle('hidden', t !== b.dataset.tab));
   if(b.dataset.tab==='dash'){ loadStats(); }
   if(b.dataset.tab==='users') loadUsers();
   if(b.dataset.tab==='requests') loadRequests();
   if(b.dataset.tab==='membership') loadMemberships();
   if(b.dataset.tab==='refer') loadRefer();
+  if(b.dataset.tab==='broadcast') loadBroadcasts();
   if(b.dataset.tab==='chat') loadThreads();
   if(b.dataset.tab==='game') loadGame();
   if(b.dataset.tab==='more') loadMore();
@@ -291,11 +315,13 @@ function showPhotoFull(src){
   ov.querySelector('img').src = src;
 }
 function chatMsgHtml(m, mine){
-  let h = '<div class="msg ' + (mine ? 'me' : 'them') + '">';
+  let h = '<div style="display:flex;gap:8px;align-items:flex-end;' + (mine ? 'flex-direction:row-reverse' : '') + '">' +
+    (mine ? '<span class="avatar sm">A</span>' : avatarHtml(chatUserPhoto, chatUsername, 'sm')) +
+    '<div class="msg ' + (mine ? 'me' : 'them') + '">';
   if(m.photo) h += '<img class="chat-photo" src="' + m.photo + '" alt="Photo" onclick="showPhotoFull(this.src)">';
   else if(m.photoExpired) h += '<div class="photo-expired">Photo expired</div>';
   if(m.text) h += '<div>' + m.text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</div>';
-  return h + '</div>';
+  return h + '</div></div>';
 }
 
 let announcePhotoData = '';
@@ -392,9 +418,9 @@ async function loadUsers(){
     const q = encodeURIComponent($('userSearch').value || '');
     const d = await api('/api/admin/users?q=' + q + '&sort=' + $('userSort').value);
     $('userList').innerHTML = d.users.length ? d.users.map(u =>
-      '<div style="cursor:pointer" title="Tap to open wallet" onclick="if(event.target.tagName!==\'BUTTON\')userDetail(\''+u.id+'\')"><span><strong>'+esc(u.username)+'</strong> ('+u.id+')<br>'+
+      '<div style="cursor:pointer" title="Tap to open wallet" onclick="if(event.target.tagName!==\'BUTTON\')userDetail(\''+u.id+'\')"><span class="user-row">'+avatarHtml(u.photo,u.username)+'<span><strong>'+esc(u.username)+'</strong> ('+u.id+')<br>'+
       '<span class="muted">'+(u.contact ? esc(u.contact)+' &middot; ' : '')+u.balance+' T Coins &middot; '+u.status+(u.membership?' &middot; \u265B '+u.membership.level+' ('+u.membership.daysLeft+' days left)':'')+' &middot; Rounds '+u.totalRounds+
-      ' &middot; Wins '+u.totalWins+' &middot; Joined '+new Date(u.createdAt).toLocaleDateString()+'</span></span>'+
+      ' &middot; Wins '+u.totalWins+' &middot; Joined '+new Date(u.createdAt).toLocaleDateString()+'</span></span></span>'+
       '<span style="display:flex;gap:6px;flex-wrap:wrap">'+
       '<button class="small ghost" onclick="userDetail(\''+u.id+'\')">Open Wallet</button>'+
       '<button class="small green" onclick="adjust(\''+u.id+'\',1)">+ Coins</button>'+
@@ -414,6 +440,7 @@ window.userDetail = async (userId) => {
     $('userDetailCard').classList.remove('hidden');
     $('udTitle').textContent = 'Wallet - ' + u.username;
     $('udInfo').innerHTML =
+      '<div><span>Profile Photo</span><strong>'+avatarHtml(u.photo,u.username)+'</strong></div>'+
       '<div><span>User ID</span><strong>'+u.id+'</strong></div>'+
       '<div><span>Mobile / Email</span><strong>'+esc(u.contact || u.username)+'</strong></div>'+
       '<div><span>Password</span><strong>hidden (secure)</strong></div>'+
@@ -586,15 +613,15 @@ async function loadThreads(){
   try {
     const d = await api('/api/admin/threads');
     $('threadList').innerHTML = d.threads.length ? d.threads.map(t =>
-      '<div><span><strong>'+esc(t.username)+'</strong> ('+t.userId+')'+
+      '<div><span class="user-row">'+avatarHtml(t.photo,t.username,'sm')+'<span><strong>'+esc(t.username)+'</strong> ('+t.userId+')'+
       (t.unread?' <span class="badge">'+t.unread+' new</span>':'')+
-      '<br><span class="muted">'+esc(t.last.slice(0,70))+' &middot; '+when(t.at)+'</span></span>'+
+      '<br><span class="muted">'+esc(t.last.slice(0,70))+' &middot; '+when(t.at)+'</span></span></span>'+
       '<button class="small" onclick="openChat(\''+t.userId+'\',\''+esc(t.username)+'\')">Open Chat</button></div>').join('')
       : '<div><span class="muted">No conversations yet.</span></div>';
   } catch(e){ toast(e.message); }
 }
 window.openChat = async (userId, username) => {
-  chatUserId = userId;
+  chatUserId = userId; chatUsername = username; chatUserPhoto = '';
   $('chatCard').classList.remove('hidden');
   $('chatTitle').textContent = 'Chat with ' + username + ' (' + userId + ')';
   loadChat(); setTimeout(loadThreads, 400);
@@ -603,6 +630,7 @@ async function loadChat(){
   if(!chatUserId) return;
   try {
     const d = await api('/api/admin/chat?userId=' + encodeURIComponent(chatUserId));
+    chatUserPhoto = d.userPhoto || '';
     $('chatBox').innerHTML = d.messages.map(m =>
       chatMsgHtml(m, m.from==='admin')).join('');
     $('chatBox').scrollTop = $('chatBox').scrollHeight;
@@ -625,6 +653,55 @@ $('chatPhoto').addEventListener('change', async () => {
     $('chatText').value = ''; loadChat(); loadThreads();
   } catch(e){ toast(e.message); }
 });
+
+
+/* ===== broadcast ===== */
+let bcPhotoData = '';
+function showBcPreview(){
+  const img = $('bcPreview');
+  if(bcPhotoData){ img.src = bcPhotoData; img.classList.remove('hidden'); }
+  else { img.removeAttribute('src'); img.classList.add('hidden'); }
+}
+$('bcPhoto').addEventListener('change', async () => {
+  const f = $('bcPhoto').files[0]; if(!f) return;
+  try {
+    bcPhotoData = await compressPhoto(f, 800, 450*1024);
+    showBcPreview();
+    toast('Photo ready. Tap Send Broadcast.');
+  } catch(e){ toast(e.message); $('bcPhoto').value=''; }
+});
+$('bcSend').onclick = async () => {
+  try {
+    await post('/api/admin/broadcast', {message:$('bcText').value, photo:bcPhotoData});
+    $('bcText').value = ''; $('bcPhoto').value = ''; bcPhotoData = ''; showBcPreview();
+    toast('Broadcast sent to all users.');
+    loadBroadcasts();
+  } catch(e){ toast(e.message); }
+};
+async function loadBroadcasts(){
+  try {
+    const d = await api('/api/admin/broadcasts');
+    $('bcList').innerHTML = d.broadcasts.length ? d.broadcasts.map(b =>
+      '<div>' + (b.photo ? '<img class="bc-thumb" src="' + b.photo + '" alt="">' : '') +
+      '<span style="flex:1;min-width:180px"><strong>' + esc(b.message || '(photo only)') + '</strong> ' +
+      '<span class="pill ' + (b.active !== false ? 'ok' : 'no') + '">' + (b.active !== false ? 'ON' : 'OFF') + '</span><br>' +
+      '<span class="muted">Sent ' + when(b.at) + '</span></span>' +
+      '<span style="display:flex;gap:6px;flex-wrap:wrap">' +
+      (b.active !== false
+        ? '<button class="small ghost" onclick="bcAction(\'' + b.id + '\',\'off\')">Turn Off</button>'
+        : '<button class="small green" onclick="bcAction(\'' + b.id + '\',\'on\')">Turn On</button>') +
+      '<button class="small red" onclick="bcAction(\'' + b.id + '\',\'delete\')">Delete</button></span></div>').join('')
+      : '<div><span class="muted">No broadcasts yet. Send your first one above.</span></div>';
+  } catch(e){ toast(e.message); }
+}
+window.bcAction = async (id, action) => {
+  if(action === 'delete' && !confirm('Delete this broadcast? Users will not see it again.')) return;
+  try {
+    await post('/api/admin/broadcast-action', {id, action});
+    toast(action === 'delete' ? 'Broadcast deleted.' : action === 'off' ? 'Broadcast turned OFF.' : 'Broadcast turned ON.');
+    loadBroadcasts();
+  } catch(e){ toast(e.message); }
+};
 
 const GAME_LIST = [
   {key:'bigsmall', name:'BIG & SMALL', sub:'50/50 round game, win 2x'},
@@ -683,8 +760,8 @@ async function loadMore(){
   try {
     const lb = await api('/api/admin/leaderboard');
     $('lbList').innerHTML = lb.leaderboard.length ? lb.leaderboard.map(u =>
-      '<div><span><strong>#'+u.rank+' '+esc(u.username)+'</strong> ('+u.id+')<br>'+
-      '<span class="muted">'+(u.contact ? esc(u.contact)+' &middot; ' : '')+'Wins '+u.totalWins+' / Rounds '+u.totalRounds+' &middot; '+u.status+'</span></span>'+
+      '<div><span class="user-row">'+avatarHtml(u.photo,u.username,'sm')+'<span><strong>#'+u.rank+' '+esc(u.username)+'</strong> ('+u.id+')<br>'+
+      '<span class="muted">'+(u.contact ? esc(u.contact)+' &middot; ' : '')+'Wins '+u.totalWins+' / Rounds '+u.totalRounds+' &middot; '+u.status+'</span></span></span>'+
       '<strong>'+u.balance+' T Coins</strong></div>').join('')
       : '<div><span class="muted">No users yet.</span></div>';
     const lg = await api('/api/admin/log');

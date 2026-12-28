@@ -38,7 +38,7 @@ function normalizeDb() {
       predictions: [], sessions: {}, adminSessions: {}, announcement: '', announcementPhoto: '',
       membershipRequests: [], adminLog: [], gamePaused: false };
   }
-  for (const k of ['users','transactions','requests','messages','predictions','membershipRequests','plays','numberBets']) db[k] = db[k] || [];
+  for (const k of ['users','transactions','requests','messages','predictions','membershipRequests','plays','numberBets','notifications','broadcasts']) db[k] = db[k] || [];
   if (!db.gameEnabled || typeof db.gameEnabled !== 'object') db.gameEnabled = {};
   for (const g of ['bigsmall','coinflip','dice','numberguess'])
     if (typeof db.gameEnabled[g] !== 'boolean') db.gameEnabled[g] = true;
@@ -53,6 +53,7 @@ function normalizeDb() {
   // refer codes for users created before the refer system existed
   const seenCodes = new Set();
   for (const u of db.users) {
+    if (typeof u.photo !== 'string') u.photo = '';
     if (!u.referCode || seenCodes.has(String(u.referCode).toUpperCase())) u.referCode = makeReferCode(seenCodes);
     seenCodes.add(String(u.referCode).toUpperCase());
   }
@@ -203,9 +204,19 @@ function addTx(user, amount, type, description) {
   db.transactions.unshift(tx);
   return tx;
 }
-function credit(user, amount, type, description) {
+function notify(userId, title, text, type) {
+  if (!userId) return;
+  db.notifications = db.notifications || [];
+  db.notifications.unshift({ id: uid('NT'), userId, title: String(title || 'T COIN').slice(0, 80),
+    text: String(text || '').slice(0, 300), type: type || 'info', read: false, at: now() });
+  if (db.notifications.length > 5000) db.notifications = db.notifications.slice(0, 5000);
+}
+function credit(user, amount, type, description, silent) {
   user.balance += amount;
-  return addTx(user, amount, type, description);
+  const tx = addTx(user, amount, type, description);
+  if (amount > 0 && !silent) notify(user.id, 'T Coins Added',
+    '+' + amount + ' T Coins - ' + description, 'coins');
+  return tx;
 }
 function logAdmin(action, detail) {
   db.adminLog.unshift({ id: uid('LOG'), action, detail: String(detail || '').slice(0, 300), at: now() });
@@ -225,6 +236,8 @@ function sendCsv(res, filename, rows) {
 /* ---------- photos (announcement + chat) ---------- */
 const CHAT_PHOTO_MAX = 1024 * 1024;        // 1 MB per chat photo
 const ANNOUNCE_PHOTO_MAX = 500 * 1024;     // announcement photo limit
+const PROFILE_PHOTO_MAX = 200 * 1024;      // profile photo limit
+const BROADCAST_PHOTO_MAX = 500 * 1024;    // broadcast photo limit
 const PHOTO_TTL_MS = 48 * 60 * 60 * 1000;  // chat photos live 2 days only
 function validatePhoto(dataUrl, maxBytes) {
   const m = String(dataUrl || '').match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=\s]+)$/);
@@ -435,12 +448,14 @@ function checkReferProgress(referred) {
   referred.referBonusPaid = true; referred.referBonusPaidAt = now();
   if (!referrer) return;
   credit(referrer, REFER_BONUS, 'REFER_BONUS',
-    'Refer bonus - your referred friend completed ' + REFER_GAMES + ' games');
+    'Refer bonus - your referred friend completed ' + REFER_GAMES + ' games', true);
+  notify(referrer.id, 'Refer Bonus', '+' + REFER_BONUS + ' T Coins refer bonus added to your wallet.', 'refer');
   db.messages.push({ id: uid('M'), userId: referrer.id, from: 'admin', at: now(),
     text: 'Refer bonus: +' + REFER_BONUS + ' T Coins added to your wallet. Your referred friend completed ' + REFER_GAMES + ' games.' });
   if (!referrer.referGiftPaid && completedRefers(referrer.id) >= REFER_GIFT_AT) {
     referrer.referGiftPaid = true; referrer.referGiftPaidAt = now();
-    credit(referrer, REFER_GIFT, 'REFER_GIFT', 'Refer gift - ' + REFER_GIFT_AT + ' friends completed ' + REFER_GAMES + ' games each');
+    credit(referrer, REFER_GIFT, 'REFER_GIFT', 'Refer gift - ' + REFER_GIFT_AT + ' friends completed ' + REFER_GAMES + ' games each', true);
+    notify(referrer.id, 'Refer Gift', '+' + REFER_GIFT + ' T Coins refer gift added to your wallet.', 'refer');
     db.messages.push({ id: uid('M'), userId: referrer.id, from: 'admin', at: now(),
       text: 'Refer gift: +' + REFER_GIFT + ' T Coins added to your wallet for completing ' + REFER_GIFT_AT + ' refers.' });
   }
@@ -457,7 +472,7 @@ function publicUser(u) {
     createdAt: u.createdAt, totalRounds: u.totalRounds || 0, totalWins: u.totalWins || 0,
     winStreak: u.winStreak || 0, bestStreak: u.bestStreak || 0,
     level: Math.floor((u.xp || 0) / 200) + 1, xp: u.xp || 0,
-    playStreakDays: streak, membership: membershipInfo(u), referCode: u.referCode || '',
+    playStreakDays: streak, membership: membershipInfo(u), referCode: u.referCode || '', photo: u.photo || '',
     fiveDayBonusClaimable: streak >= 5 && u.lastFiveDayClaim !== istDate() && (u.fiveDayClaimedStreak || 0) < streak };
 }
 
@@ -528,6 +543,34 @@ async function api(req, res, url) {
     if (String(body.next || '').length < 6) return sendJson(res, 400, { error: 'New password must be at least 6 characters.' });
     user.password = hashPassword(String(body.next)); saveDb();
     return sendJson(res, 200, { ok: true });
+  }
+
+  if (p === '/api/profile/photo' && req.method === 'POST') {
+    if (needUser()) return;
+    const photo = String(body.photo || '');
+    if (photo) { const err = validatePhoto(photo, PROFILE_PHOTO_MAX); if (err) return sendJson(res, 400, { error: err }); }
+    user.photo = photo; saveDb();
+    return sendJson(res, 200, { ok: true, user: publicUser(user) });
+  }
+  if (p === '/api/notifications') {
+    if (needUser()) return;
+    const list = db.notifications.filter(n => n.userId === user.id).slice(0, 100);
+    return sendJson(res, 200, { notifications: list, unread: list.filter(n => !n.read).length });
+  }
+  if (p === '/api/notifications/read' && req.method === 'POST') {
+    if (needUser()) return;
+    db.notifications.forEach(n => {
+      if (n.userId === user.id && (!body.id || n.id === body.id)) n.read = true;
+    });
+    saveDb();
+    const list = db.notifications.filter(n => n.userId === user.id).slice(0, 100);
+    return sendJson(res, 200, { ok: true, notifications: list, unread: list.filter(n => !n.read).length });
+  }
+  if (p === '/api/broadcasts') {
+    if (needUser()) return;
+    return sendJson(res, 200, { broadcasts: db.broadcasts.filter(b => b.active !== false)
+      .slice().sort((a, b) => a.at - b.at)
+      .map(b => ({ id: b.id, message: b.message, photo: b.photo || '', at: b.at })) });
   }
 
   if (p === '/api/game') {
@@ -626,7 +669,21 @@ async function api(req, res, url) {
   }
   if (p === '/api/history') {
     if (needUser()) return;
-    return sendJson(res, 200, {
+    // per-game last-10 history for the separate game pages (own history only)
+    const byAt = arr => arr.slice().sort((a, b) => (b.at || 0) - (a.at || 0));
+    const roundRow = x => ({ roundId: x.roundId, pick: x.pick, amount: x.amount, settled: x.settled,
+      result: x.result || null, won: x.won === undefined ? null : x.won, payout: x.payout || 0, at: x.at });
+    const playRow = x => ({ game: x.game, pick: x.pick, result: x.result, amount: x.amount,
+      settled: true, won: x.won, payout: x.payout || 0, at: x.at });
+    const numberRow = x => ({ roundId: x.roundId, number: x.number, amount: x.amount, settled: x.settled,
+      result: x.result || null, won: x.won === undefined ? null : x.won, payout: x.payout || 0, at: x.at });
+    const gameHistory = {
+      bigsmall: byAt(db.predictions.filter(x => x.userId === user.id)).slice(0, 10).map(roundRow),
+      coinflip: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'coinflip')).slice(0, 10).map(playRow),
+      dice: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'dice')).slice(0, 10).map(playRow),
+      numberguess: byAt(db.numberBets.filter(x => x.userId === user.id)).slice(0, 10).map(numberRow)
+    };
+    return sendJson(res, 200, { gameHistory,
       predictions: db.predictions.filter(x => x.userId === user.id).slice(0, 50)
         .map(x => ({ roundId: x.roundId, pick: x.pick, amount: x.amount, settled: x.settled,
           result: x.result || null, won: x.won === undefined ? null : x.won, payout: x.payout || 0, at: x.at })),
@@ -711,7 +768,7 @@ async function api(req, res, url) {
   }
   if (p === '/api/leaderboard') {
     const top = [...db.users].sort((a, b) => b.balance - a.balance).slice(0, 20)
-      .map((u, i) => { const m = membershipInfo(u); return { rank: i + 1, username: u.username, balance: u.balance, totalWins: u.totalWins || 0, membership: m ? m.level : null, tier: m ? m.tier : null }; });
+      .map((u, i) => { const m = membershipInfo(u); return { rank: i + 1, username: u.username, balance: u.balance, totalWins: u.totalWins || 0, membership: m ? m.level : null, tier: m ? m.tier : null, photo: u.photo || '' }; });
     return sendJson(res, 200, { leaderboard: top });
   }
   if (p === '/api/request' && req.method === 'POST') {
@@ -732,7 +789,7 @@ async function api(req, res, url) {
   }
   if (p === '/api/chat' && req.method === 'GET') {
     if (needUser()) return;
-    return sendJson(res, 200, { messages: db.messages.filter(m => m.userId === user.id).slice(-100) });
+    return sendJson(res, 200, { messages: db.messages.filter(m => m.userId === user.id).slice(-100), userPhoto: user.photo || '' });
   }
   if (p === '/api/chat' && req.method === 'POST') {
     if (needUser()) return;
@@ -780,9 +837,37 @@ async function api(req, res, url) {
       saveDb();
       return sendJson(res, 200, { ok: true, message: db.announcement, photo: db.announcementPhoto });
     }
+    if (p === '/api/admin/broadcasts' && req.method === 'GET') {
+      return sendJson(res, 200, { broadcasts: db.broadcasts.slice().sort((a, b) => b.at - a.at) });
+    }
+    if (p === '/api/admin/broadcast' && req.method === 'POST') {
+      const message = String(body.message || '').trim().slice(0, 1000);
+      const photo = String(body.photo || '');
+      if (!message && !photo) return sendJson(res, 400, { error: 'Write a message or choose a photo first.' });
+      if (photo) { const err = validatePhoto(photo, BROADCAST_PHOTO_MAX); if (err) return sendJson(res, 400, { error: err }); }
+      const b = { id: uid('BC'), message, photo, active: true, at: now() };
+      db.broadcasts.unshift(b);
+      for (const u of db.users) notify(u.id, 'Admin Broadcast', message || 'New message from admin.', 'broadcast');
+      logAdmin('BROADCAST_SEND', message.slice(0, 120) || '(photo)');
+      saveDb();
+      return sendJson(res, 200, { ok: true, broadcast: b });
+    }
+    if (p === '/api/admin/broadcast-action' && req.method === 'POST') {
+      const b = db.broadcasts.find(x => x.id === body.id);
+      if (!b) return sendJson(res, 404, { error: 'Broadcast not found.' });
+      if (body.action === 'delete') {
+        db.broadcasts = db.broadcasts.filter(x => x.id !== b.id);
+        logAdmin('BROADCAST_DELETE', b.message.slice(0, 120) || '(photo)');
+      } else if (body.action === 'off' || body.action === 'on') {
+        b.active = body.action === 'on';
+        logAdmin(b.active ? 'BROADCAST_ON' : 'BROADCAST_OFF', b.message.slice(0, 120) || '(photo)');
+      } else return sendJson(res, 400, { error: 'Unknown action.' });
+      saveDb();
+      return sendJson(res, 200, { ok: true, broadcasts: db.broadcasts.slice().sort((a, x) => x.at - a.at) });
+    }
     if (p === '/api/admin/memberships') {
       const members = db.users.filter(u => membershipInfo(u)).map(u => ({
-        id: u.id, username: u.username, contact: u.contact || '', balance: u.balance,
+        id: u.id, username: u.username, contact: u.contact || '', balance: u.balance, photo: u.photo || '',
         membership: membershipInfo(u) }));
       return sendJson(res, 200, { requests: db.membershipRequests.slice(0, 100), members });
     }
@@ -796,10 +881,12 @@ async function api(req, res, url) {
         if (u) grantMembership(u, r.level);
         db.messages.push({ id: uid('M'), userId: r.userId, from: 'admin', at: now(),
           text: 'Your ' + r.level + ' membership request ' + r.id + ' is approved. Open the Membership page to claim your daily T Coins.' });
+        notify(r.userId, 'Membership Approved', 'Your ' + r.level + ' membership is approved.', 'membership');
       } else {
         r.status = 'REJECTED';
         db.messages.push({ id: uid('M'), userId: r.userId, from: 'admin', at: now(),
           text: 'Your ' + r.level + ' membership request ' + r.id + ' was not approved. Please chat with us for help.' });
+        notify(r.userId, 'Membership Request', 'Your ' + r.level + ' membership request was not approved.', 'membership');
       }
       if (r.note) db.messages.push({ id: uid('M'), userId: r.userId, from: 'admin', at: now(), text: 'Note: ' + r.note });
       logAdmin(body.approve ? 'MEMBERSHIP_APPROVE' : 'MEMBERSHIP_REJECT',
@@ -816,6 +903,7 @@ async function api(req, res, url) {
         delete u.membership;
         db.messages.push({ id: uid('M'), userId: u.id, from: 'admin', at: now(),
           text: 'Your membership has been removed by admin.' });
+        notify(u.id, 'Membership Removed', 'Your membership has been removed by admin.', 'membership');
         logAdmin('MEMBERSHIP_REMOVE', u.username + ' (' + u.id + ')' + (old ? ' was ' + old.level : ''));
         saveDb();
         return sendJson(res, 200, { ok: true, membership: null });
@@ -824,6 +912,7 @@ async function api(req, res, url) {
       const info = grantMembership(u, level);
       db.messages.push({ id: uid('M'), userId: u.id, from: 'admin', at: now(),
         text: 'Admin has given you ' + level + ' membership. Open the Membership page to claim your daily T Coins.' });
+      notify(u.id, 'Membership Activated', 'Admin has given you ' + level + ' membership.', 'membership');
       logAdmin('MEMBERSHIP_GIVE', u.username + ' (' + u.id + ') ' + level);
       saveDb();
       return sendJson(res, 200, { ok: true, membership: info });
@@ -922,7 +1011,7 @@ async function api(req, res, url) {
       }
       const threads = Object.values(byUser).sort((a, b) => b.at - a.at).map(t => {
         const u = db.users.find(x => x.id === t.userId);
-        return Object.assign(t, { username: u ? u.username : t.userId, contact: u ? (u.contact || '') : '', balance: u ? u.balance : 0 });
+        return Object.assign(t, { username: u ? u.username : t.userId, contact: u ? (u.contact || '') : '', balance: u ? u.balance : 0, photo: u ? (u.photo || '') : '' });
       });
       return sendJson(res, 200, { threads });
     }
@@ -930,7 +1019,8 @@ async function api(req, res, url) {
       const userId = url.searchParams.get('userId');
       db.messages.forEach(m => { if (m.userId === userId && m.from === 'user') m.readByAdmin = true; });
       saveDb();
-      return sendJson(res, 200, { messages: db.messages.filter(m => m.userId === userId).slice(-100) });
+      const cu = db.users.find(x => x.id === userId);
+      return sendJson(res, 200, { messages: db.messages.filter(m => m.userId === userId).slice(-100), userPhoto: cu ? (cu.photo || '') : '' });
     }
     if (p === '/api/admin/chat' && req.method === 'POST') {
       const text = String(body.text || '').trim().slice(0, 1000);
@@ -1043,7 +1133,7 @@ async function api(req, res, url) {
       const top = [...db.users].sort((a, b) => b.balance - a.balance).slice(0, 20)
         .map((u, i) => { const m = membershipInfo(u); return { rank: i + 1, id: u.id, username: u.username, contact: u.contact || '', balance: u.balance,
           totalWins: u.totalWins || 0, totalRounds: u.totalRounds || 0, status: u.status,
-          membership: m ? m.level : null, tier: m ? m.tier : null }; });
+          membership: m ? m.level : null, tier: m ? m.tier : null, photo: u.photo || '' }; });
       return sendJson(res, 200, { leaderboard: top });
     }
     if (p === '/api/admin/log') return sendJson(res, 200, { log: db.adminLog.slice(0, 100) });

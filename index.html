@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>T COIN</title>
+<script>try{if(localStorage.getItem('tcoin_dark')==='1')document.documentElement.classList.add('dark')}catch(e){}</script>
 <style>
 :root{--sand:#F7F5EF;--white:#fff;--maroon:#521C32;--maroon2:#8B5267;--grey:#EAE7E1;--green:#188B59;--red:#D94A50;--ink:#2b1a21}
 *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
@@ -198,6 +199,217 @@ body.vvip .pick-row button.on,body.vvip .num-grid button.on{background:linear-gr
 body.vip .dice,body.vvip .dice{background:linear-gradient(145deg,rgba(255,255,255,.9),var(--glass));
   border:1px solid var(--glass-edge);box-shadow:0 10px 24px var(--glass-shadow),inset 0 1px 0 rgba(255,255,255,.95)}
 @media (prefers-reduced-motion:reduce){.coin.flipping,.dice.rolling,.game-card{animation:none}}
+/* separate game pages */
+.game-page-head{display:flex;align-items:center;gap:12px;margin:16px 16px 0}
+.back-btn{background:var(--grey);color:var(--maroon);padding:10px 16px;font-size:15px}
+.game-page-head h2{margin:0;font-size:22px}
+.more-games-title{margin:20px 16px 0;font-size:18px}
+.game-history .gh-win{color:var(--green);font-weight:800;white-space:nowrap}
+.game-history .gh-lose{color:var(--red);font-weight:800;white-space:nowrap}
+.game-history .gh-live{color:var(--maroon2);font-weight:800;white-space:nowrap}
+body.vip .back-btn,body.vvip .back-btn{background:linear-gradient(145deg,rgba(255,255,255,.8),var(--glass));
+  -webkit-backdrop-filter:blur(10px) saturate(150%);backdrop-filter:blur(10px) saturate(150%);
+  border:1px solid var(--glass-edge);box-shadow:0 8px 20px var(--glass-shadow),inset 0 1px 0 rgba(255,255,255,.9)}
+
+/* ===== design enhance: per-game identity inside the maroon theme ===== */
+.game-hero{display:flex;align-items:center;gap:14px;padding:16px;border-radius:16px;margin-bottom:14px;color:#fff;
+  background:linear-gradient(135deg,var(--maroon),var(--maroon2));position:relative;overflow:hidden}
+.game-hero::after{content:'';position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(circle at 88% -20%,rgba(255,255,255,.28),transparent 55%)}
+.game-hero .gh-ic{flex:0 0 58px;width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:26px;background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.45);z-index:1}
+.game-hero .gh-txt{flex:1;z-index:1;min-width:0}
+.game-hero .gh-name{font-size:21px;font-weight:800;letter-spacing:.4px;line-height:1.15}
+.game-hero .gh-sub{font-size:13px;opacity:.88;margin-top:3px;line-height:1.35}
+.pay-badge{flex:0 0 auto;z-index:1;background:#fff;color:var(--maroon);font-weight:800;font-size:15px;
+  padding:8px 13px;border-radius:30px;box-shadow:0 4px 12px rgba(0,0,0,.18);white-space:nowrap}
+/* each game keeps its own small accent, still inside the maroon family */
+.hero-bigsmall{background:linear-gradient(100deg,var(--maroon) 55%,#6d2438)}
+.hero-bigsmall .gh-ic{border-radius:16px;font-size:19px;letter-spacing:1px}
+.hero-coinflip .gh-ic{background:radial-gradient(circle at 35% 30%,#fff3b0,#f6d365 55%,#c9930a);color:#5a4300;border-color:#e8c34a}
+.hero-dice .gh-ic{border-radius:16px;background:#fff;color:var(--maroon)}
+.hero-numberguess .gh-ic{font-size:22px;font-weight:800;letter-spacing:1px}
+.how-box{background:var(--sand);border:1.5px dashed var(--maroon2);border-radius:14px;padding:12px 14px;margin-bottom:14px}
+.how-box .how-title{font-size:12px;font-weight:800;color:var(--maroon);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+.how-steps{display:flex;gap:8px}
+.how-step{flex:1;text-align:center;font-size:12px;color:#6d5961;line-height:1.35}
+.how-step b{display:flex;align-items:center;justify-content:center;width:24px;height:24px;margin:0 auto 5px;
+  border-radius:50%;background:var(--maroon);color:#fff;font-size:13px}
+.detail-row{display:flex;gap:10px;margin-bottom:14px}
+.detail-box{flex:1;background:var(--sand);border-radius:14px;padding:11px 8px;text-align:center}
+.detail-box .db-num{font-size:18px;font-weight:800;color:var(--maroon);line-height:1.15}
+.detail-box .db-lbl{font-size:11px;color:#8a7a80;text-transform:uppercase;letter-spacing:.6px;margin-top:3px}
+/* home game cards: clear identity each */
+.game-card{border-top:5px solid var(--maroon);text-align:left}
+.game-card .gc-ic{width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:28px;background:var(--sand);border:1.5px solid var(--grey);margin:0 0 10px}
+.game-card.gc-coinflip{border-top-color:#c9930a}
+.game-card.gc-coinflip .gc-ic{background:radial-gradient(circle at 35% 30%,#fff3b0,#f6d365 60%,#d4a017);border-color:#e8c34a}
+.game-card.gc-dice .gc-ic{border-radius:16px;background:#fff}
+.game-card.gc-numberguess .gc-ic{font-size:20px;font-weight:800;color:var(--maroon)}
+.game-card h3{font-size:17px}
+.game-card .gc-how{font-size:13px;color:#6d5961;line-height:1.4;margin:5px 0 8px;min-height:36px}
+.game-card .gc-pay{display:inline-block;background:var(--maroon);color:#fff;font-weight:800;font-size:13px;
+  padding:4px 11px;border-radius:20px;margin-bottom:8px}
+.game-card .gc-status{display:block}
+/* history: readable win / lose rows */
+.game-history .list div{align-items:center;gap:10px;padding:11px 12px;margin-bottom:8px;border:0;border-radius:12px;background:var(--sand)}
+.game-history .list div:last-child{margin-bottom:0}
+.game-history .list div:has(.gh-win){background:#e7f4ec;box-shadow:inset 4px 0 0 var(--green)}
+.game-history .list div:has(.gh-lose){background:#fdecec;box-shadow:inset 4px 0 0 var(--red)}
+.game-history .list div:has(.gh-live){box-shadow:inset 4px 0 0 var(--maroon2)}
+.game-history .gh-win,.game-history .gh-lose,.game-history .gh-live{font-size:15px;text-align:right}
+.game-history h2{display:flex;align-items:center;gap:8px}
+.game-history h2::before{content:'\1F4DC';font-size:16px}
+/* membership glass theme also covers the new boxes */
+body.vip .game-hero,body.vvip .game-hero{border:1px solid var(--glass-edge);
+  box-shadow:0 10px 26px var(--glass-shadow),inset 0 1px 0 rgba(255,255,255,.8)}
+body.vip .game-hero{background:linear-gradient(135deg,rgba(138,109,0,.92),rgba(227,181,5,.85))}
+body.vvip .game-hero{background:linear-gradient(135deg,rgba(3,105,161,.92),rgba(56,189,248,.85))}
+body.vip .how-box,body.vvip .how-box,body.vip .detail-box,body.vvip .detail-box,
+body.vip .game-card .gc-ic,body.vvip .game-card .gc-ic{
+  background:linear-gradient(145deg,rgba(255,255,255,.8),var(--glass));
+  border:1px solid var(--glass-edge);
+  -webkit-backdrop-filter:blur(10px) saturate(150%);backdrop-filter:blur(10px) saturate(150%)}
+body.vip .game-card.gc-coinflip .gc-ic{background:radial-gradient(circle at 35% 30%,#fff3b0,#f6d365 60%,#d4a017)}
+body.vip .game-history .list div,body.vvip .game-history .list div{background:rgba(255,255,255,.55)}
+body.vip .game-history .list div:has(.gh-win),body.vvip .game-history .list div:has(.gh-win){background:rgba(210,242,222,.75)}
+body.vip .game-history .list div:has(.gh-lose),body.vvip .game-history .list div:has(.gh-lose){background:rgba(255,222,222,.75)}
+@media (prefers-reduced-motion:reduce){.game-card{animation:none}}
+
+/* ===== selected state + per-game detail box ===== */
+.pick-row button,.num-grid button{opacity:.5;transform:scale(.96);border:3px solid transparent;
+  transition:opacity .15s,transform .15s,box-shadow .15s;position:relative}
+.pick-row button.on,.num-grid button.on{opacity:1;transform:scale(1.05);border-color:var(--maroon);
+  box-shadow:0 8px 20px rgba(82,28,50,.28);font-weight:800}
+.pick-row button.on::after{content:'\2713 Selected';display:block;font-size:11px;font-weight:800;margin-top:3px;letter-spacing:.5px}
+.num-grid button.on::after{content:'\2713';position:absolute;top:2px;right:7px;font-size:13px;font-weight:800}
+.chip{opacity:.55;border:2.5px solid transparent;transition:opacity .15s,transform .15s}
+.chip.on{opacity:1;transform:scale(1.07);border-color:var(--maroon);box-shadow:0 5px 14px rgba(82,28,50,.25)}
+.big-btn,.small-btn{transition:opacity .15s,transform .15s,box-shadow .15s;border:4px solid transparent}
+.big-btn.picked,.small-btn.picked{transform:scale(1.04);border-color:#fff;outline:3px solid var(--maroon);
+  box-shadow:0 12px 26px rgba(82,28,50,.35)}
+.big-btn.dimmed,.small-btn.dimmed{opacity:.4;transform:scale(.97)}
+.pick-detail{margin-top:14px;background:var(--sand);border:1.5px solid var(--grey);border-radius:14px;padding:13px 15px;text-align:left}
+.pick-detail .pd-title{font-size:12px;font-weight:800;color:var(--maroon);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+.pick-detail .pd-row{display:flex;justify-content:space-between;gap:14px;padding:6px 0;border-bottom:1px solid var(--grey);font-size:14px}
+.pick-detail .pd-row:last-child{border:0}
+.pick-detail .pd-row span{color:#8a7a80}
+.pick-detail .pd-row strong{color:var(--maroon);text-align:right}
+.pick-detail .pd-status{font-weight:700}
+.pick-detail .pd-win{color:var(--green)!important}
+.pick-detail .pd-lose{color:var(--red)!important}
+body.vip .pick-row button.on,body.vvip .pick-row button.on,
+body.vip .num-grid button.on,body.vvip .num-grid button.on,
+body.vip .chip.on,body.vvip .chip.on{border-color:var(--glass-edge);box-shadow:0 8px 22px var(--glass-shadow)}
+body.vip .pick-detail,body.vvip .pick-detail{
+  background:linear-gradient(145deg,rgba(255,255,255,.8),var(--glass));
+  border:1px solid var(--glass-edge);
+  -webkit-backdrop-filter:blur(10px) saturate(150%);backdrop-filter:blur(10px) saturate(150%)}
+@media (prefers-reduced-motion:reduce){.pick-row button,.num-grid button,.chip,.big-btn,.small-btn{transition:none}}
+
+/* animated chosen box */
+.chosen-box{display:flex;align-items:center;gap:10px;margin-top:14px;padding:12px 15px;border-radius:14px;
+  background:linear-gradient(135deg,var(--maroon),var(--maroon2));color:#fff;font-weight:700;font-size:15px;
+  box-shadow:0 8px 20px rgba(82,28,50,.28)}
+.chosen-box .cb-check{flex:0 0 28px;width:28px;height:28px;border-radius:50%;background:#fff;color:var(--maroon);
+  display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800}
+.chosen-box .cb-text{flex:1;line-height:1.35}
+.chosen-box.pop{animation:chosenPop .45s ease}
+@keyframes chosenPop{0%{transform:scale(.92);opacity:.4}55%{transform:scale(1.04)}100%{transform:scale(1);opacity:1}}
+body.vip .chosen-box{background:linear-gradient(135deg,rgba(138,109,0,.95),rgba(227,181,5,.9));color:#2e2200;
+  border:1px solid var(--glass-edge);box-shadow:0 8px 22px var(--glass-shadow)}
+body.vvip .chosen-box{background:linear-gradient(135deg,rgba(3,105,161,.95),rgba(56,189,248,.9));
+  border:1px solid var(--glass-edge);box-shadow:0 8px 22px var(--glass-shadow)}
+@media (prefers-reduced-motion:reduce){.chosen-box.pop{animation:none}}
+
+/* wallet box on top of every game */
+.game-wallet{position:sticky;top:8px;z-index:9;background:var(--white);margin:16px 16px 0;border-radius:18px;
+  padding:14px 18px;box-shadow:0 8px 24px rgba(82,28,50,.16);display:flex;justify-content:space-between;align-items:center}
+.game-wallet .gw-lbl{font-size:12px;color:var(--maroon2);text-transform:uppercase;letter-spacing:1px;font-weight:700}
+.game-wallet .gw-amt{font-size:30px;font-weight:800;color:var(--maroon);line-height:1.15}
+.game-wallet .gw-unit{font-size:13px;font-weight:700;color:var(--maroon2)}
+.wallet-delta{font-size:16px;font-weight:800;padding:7px 14px;border-radius:20px;opacity:0;transform:scale(.8);transition:opacity .25s,transform .25s;white-space:nowrap}
+.wallet-delta.show{opacity:1;transform:scale(1)}
+.wallet-delta.pos{background:#e3f4ec;color:var(--green)}
+.wallet-delta.neg{background:#fdecec;color:var(--red)}
+@keyframes walletPop{0%{transform:scale(1)}40%{transform:scale(1.14)}100%{transform:scale(1)}}
+.game-wallet .gw-amt.pop{animation:walletPop .45s ease}
+body.vip .game-wallet,body.vvip .game-wallet{
+  background:linear-gradient(145deg,rgba(255,255,255,.75),var(--glass) 45%,rgba(255,255,255,.28));
+  -webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);
+  border:1px solid var(--glass-edge);
+  box-shadow:0 10px 28px var(--glass-shadow),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -12px 24px rgba(255,255,255,.18)}
+@media (prefers-reduced-motion:reduce){.game-wallet .gw-amt.pop{animation:none}.wallet-delta{transition:none}}
+
+/* ===== profile photo / notifications / dark mode / broadcast ===== */
+.avatar{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:0 0 44px;background:var(--grey);
+  display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:var(--maroon);font-size:18px;overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.avatar.sm{width:32px;height:32px;flex-basis:32px;font-size:14px}
+.avatar.lg{width:96px;height:96px;flex-basis:96px;font-size:38px}
+.lb-row{display:flex;align-items:center;gap:10px}
+.header-top{display:flex;align-items:center;gap:12px}
+.header-top .ht-txt{flex:1;min-width:0}
+.icon-btn{position:relative;background:rgba(255,255,255,.18);color:#fff;width:44px;height:44px;border-radius:50%;
+  padding:0;font-size:20px;display:flex;align-items:center;justify-content:center;flex:0 0 44px}
+.notif-badge{position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;font-size:11px;font-weight:800;
+  min-width:20px;height:20px;border-radius:12px;display:flex;align-items:center;justify-content:center;padding:0 5px}
+.notif-row{display:flex;gap:10px;padding:12px;border-radius:14px;background:var(--sand);margin-bottom:9px;cursor:pointer;text-align:left}
+.notif-row.unread{background:#fdf0f3;box-shadow:inset 4px 0 0 var(--maroon)}
+.notif-row .nt{font-weight:800;color:var(--maroon)}
+.notif-dot{flex:0 0 10px;width:10px;height:10px;border-radius:50%;background:var(--red);margin-top:6px}
+.notif-row.read .notif-dot{background:var(--grey)}
+.msg-row{display:flex;gap:8px;align-items:flex-end}
+.msg-row.me{flex-direction:row-reverse}
+.broadcast-modal{align-items:center;padding:18px}
+.broadcast-sheet{background:#fff;width:100%;max-width:440px;border-radius:24px;padding:22px;position:relative;text-align:center;
+  max-height:88vh;overflow:auto;animation:boxIn .35s ease both}
+.broadcast-sheet img{width:100%;max-height:46vh;object-fit:cover;border-radius:16px;margin-bottom:14px}
+.broadcast-x{position:absolute;top:10px;right:10px;width:42px;height:42px;border-radius:50%;background:var(--maroon);
+  color:#fff;font-size:20px;padding:0;display:flex;align-items:center;justify-content:center;z-index:2}
+.broadcast-msg{font-size:17px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.toggle-row{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--grey)}
+.toggle-row:last-child{border:0}
+.switch{flex:0 0 58px;width:58px;height:32px;border-radius:20px;background:var(--grey);padding:3px;position:relative}
+.switch i{display:block;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform .2s}
+.switch.on{background:var(--green)}
+.switch.on i{transform:translateX(26px)}
+/* dark mode */
+html.dark body{background:#171014;color:#f3e9ec}
+html.dark .card,html.dark .balance-card,html.dark .game-wallet,html.dark .sheet,html.dark .broadcast-sheet{background:#25161d;color:#f3e9ec;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+html.dark nav{background:#25161d;border-top-color:#3d2731}
+html.dark input{background:#1d1117;color:#f3e9ec;border-color:#4a303c}
+html.dark .muted{color:#b9a3ab}
+html.dark h2,html.dark .timer,html.dark .balance-card .amt,html.dark .game-wallet .gw-amt,html.dark .refer-box .rb-num{color:#f0c9d6}
+html.dark .list div{border-bottom-color:#3d2731}
+html.dark .ghost,html.dark .chip,html.dark .pick-row button,html.dark .num-grid button,html.dark .back-btn{background:#3a2430;color:#f3e9ec}
+html.dark .chip.on,html.dark .pick-row button.on,html.dark .num-grid button.on{background:var(--maroon2);color:#fff}
+html.dark .how-box,html.dark .detail-box,html.dark .pick-detail,html.dark .notif-row{background:#1d1117;border-color:#4a303c}
+html.dark .game-history .list div{background:#1d1117}
+html.dark .game-history .list div:has(.gh-win){background:#123527}
+html.dark .game-history .list div:has(.gh-lose){background:#3d1a1e}
+html.dark .msg.them{background:#3a2430;color:#f3e9ec}
+html.dark .dice{background:linear-gradient(145deg,#3a2430,#25161d);border-color:#4a303c}
+html.dark .dice i{background:#f3e9ec}
+html.dark .admin-note{background:#33240f;border-color:#7a5a1e;color:#f6dcae}
+html.dark .toggle-row{border-bottom-color:#3d2731}
+html.dark .game-card .gc-how,html.dark .how-step{color:#cdb4bc}
+html.dark .pick-detail .pd-row{border-bottom-color:#3d2731}
+html.dark .pick-detail .pd-row strong{color:#f0c9d6}
+/* membership glass stays, on a dark base */
+html.dark body.vip{background:linear-gradient(160deg,#241a02 0%,#3a2c05 45%,#171204 100%) fixed}
+html.dark body.vvip{background:linear-gradient(160deg,#031c2b 0%,#06324a 45%,#02141f 100%) fixed}
+html.dark body.vip .card,html.dark body.vvip .card,html.dark body.vip .balance-card,html.dark body.vvip .balance-card,
+html.dark body.vip .sheet,html.dark body.vvip .sheet,html.dark body.vip nav,html.dark body.vvip nav,
+html.dark body.vip .game-wallet,html.dark body.vvip .game-wallet,html.dark body.vip .broadcast-sheet,html.dark body.vvip .broadcast-sheet{
+  background:linear-gradient(145deg,rgba(255,255,255,.14),rgba(255,255,255,.05));
+  color:#f7f2e8;border:1px solid var(--glass-edge)}
+html.dark body.vip input,html.dark body.vvip input{background:rgba(0,0,0,.35);color:#fff}
+html.dark body.vip .how-box,html.dark body.vvip .how-box,html.dark body.vip .detail-box,html.dark body.vvip .detail-box,
+html.dark body.vip .pick-detail,html.dark body.vvip .pick-detail,html.dark body.vip .notif-row,html.dark body.vvip .notif-row{
+  background:rgba(255,255,255,.08)}
+@media (prefers-reduced-motion:reduce){.broadcast-sheet{animation:none}.switch i{transition:none}}
 </style>
 </head>
 <body>
@@ -218,8 +430,15 @@ body.vip .dice,body.vvip .dice{background:linear-gradient(145deg,rgba(255,255,25
 <!-- APP -->
 <div id="appView" class="hidden">
   <header>
-    <div class="brand">T COIN<span class="member-badge" id="memberBadge"></span></div>
-    <div class="sub"><span id="headUser"></span> &middot; <span id="headId"></span> &middot; Level <span id="headLevel"></span></div>
+    <div class="header-top">
+      <span class="avatar" id="headAvatar">T</span>
+      <div class="ht-txt">
+        <div class="brand">T COIN<span class="member-badge" id="memberBadge"></span></div>
+        <div class="sub"><span id="headUser"></span> &middot; <span id="headId"></span> &middot; Level <span id="headLevel"></span></div>
+      </div>
+      <button class="icon-btn" id="soundBtn" title="Sound on/off" aria-label="Sound on/off">&#128266;</button>
+      <button class="icon-btn" id="bellBtn" title="Notifications" aria-label="Notifications">&#128276;<span class="notif-badge hidden" id="notifBadge">0</span></button>
+    </div>
   </header>
   <div class="balance-card">
     <div><div class="lbl">T Coin Balance</div><div class="amt" id="balance">0</div></div>
@@ -228,7 +447,9 @@ body.vip .dice,body.vvip .dice{background:linear-gradient(145deg,rgba(255,255,25
 
   <!-- HOME / GAME -->
   <main id="page-home">
+    <div class="game-wallet" data-wallet="bigsmall"><div><div class="gw-lbl">&#128179; My Wallet</div><div><span class="gw-amt wallet-amt">0</span> <span class="gw-unit">T Coins</span></div></div><span class="wallet-delta"></span></div>
     <div class="card">
+      <div class="game-hero hero-bigsmall"><div class="gh-ic">&#9650;&#9660;</div><div class="gh-txt"><div class="gh-name">BIG &amp; SMALL</div><div class="gh-sub">New round every 2 minutes. Pick a side before the timer ends.</div></div><div class="pay-badge">Win 2x</div></div><div class="how-box"><div class="how-title">How to Play</div><div class="how-steps"><div class="how-step"><b>1</b>Choose coins</div><div class="how-step"><b>2</b>Tap BIG or SMALL</div><div class="how-step"><b>3</b>Result in 2 minutes</div></div></div><div class="detail-row"><div class="detail-box"><div class="db-num">2x</div><div class="db-lbl">Win Pays</div></div><div class="detail-box"><div class="db-num">50/50</div><div class="db-lbl">Chance</div></div><div class="detail-box"><div class="db-num">1 Coin</div><div class="db-lbl">Minimum</div></div></div>
       <div class="row" style="align-items:center">
         <div><div class="muted">Round</div><strong id="roundId">-</strong></div>
         <div class="timer" id="timer">2:00</div>
@@ -245,64 +466,20 @@ body.vip .dice,body.vvip .dice{background:linear-gradient(145deg,rgba(255,255,25
       <p class="center hidden" id="maintNote" style="margin-top:10px;font-weight:700;color:var(--red)">Server Down &mdash; Play Next Game</p>
       <div class="server-down hidden" data-down="bigsmall"></div>
       <p class="center" id="myBet" style="margin-top:8px;font-weight:700;color:var(--maroon)"></p>
+      <div class="chosen-box" id="chosen-bigsmall"></div>
+      <div class="pick-detail" id="detail-bigsmall"></div>
     </div>
 
+    <div class="card game-history">
+      <h2>BIG &amp; SMALL &mdash; My Last 10 Games</h2>
+      <div class="list" id="hist-bigsmall"><div><span class="muted">Loading...</span></div></div>
+    </div>
+
+    <h2 class="more-games-title">More Games</h2>
     <div class="game-cards" id="gameCards"></div>
 
-    <div class="card" id="section-coinflip">
-      <h2>Coin Flip</h2>
-      <div class="game-body" data-game="coinflip">
-        <div class="coin-wrap"><div class="coin" id="coinFace">T COIN</div></div>
-        <div class="pick-row" id="coinPicks">
-          <button data-pick="HEAD" class="on">HEAD</button>
-          <button data-pick="TAIL">TAIL</button>
-        </div>
-        <div class="chips" data-chips="coinAmount"></div>
-        <input id="coinAmount" type="number" min="1" value="1" inputmode="numeric">
-        <p class="muted" style="margin:-6px 0 12px">Minimum amount: 1 T Coin &middot; Correct side wins 2x</p>
-        <button class="btn" id="flipBtn">FLIP</button>
-        <p class="center" id="coinResult" style="margin-top:10px;font-weight:700"></p>
-      </div>
-      <div class="server-down hidden" data-down="coinflip"></div>
-    </div>
 
-    <div class="card" id="section-dice">
-      <h2>Dice Roll</h2>
-      <div class="game-body" data-game="dice">
-        <div class="dice-wrap"><div class="dice" id="diceFace"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-        <div class="pick-row" id="dicePicks">
-          <button data-pick="1" class="on">1</button>
-          <button data-pick="2">2</button>
-          <button data-pick="3">3</button>
-        </div>
-        <div class="chips" data-chips="diceAmount"></div>
-        <input id="diceAmount" type="number" min="1" value="1" inputmode="numeric">
-        <p class="muted" style="margin:-6px 0 12px">Minimum amount: 1 T Coin &middot; Correct number wins 3x</p>
-        <button class="btn" id="rollBtn">ROLL</button>
-        <p class="center" id="diceResult" style="margin-top:10px;font-weight:700"></p>
-      </div>
-      <div class="server-down hidden" data-down="dice"></div>
-    </div>
 
-    <div class="card" id="section-numberguess">
-      <h2>Number Guess</h2>
-      <div class="game-body" data-game="numberguess">
-        <div class="row" style="align-items:center">
-          <div><div class="muted">Round</div><strong id="numRoundId">-</strong></div>
-          <div class="timer" id="numTimer">2:00</div>
-          <div style="text-align:right"><div class="muted">Status</div><strong id="numStatus">Open</strong></div>
-        </div>
-        <div class="num-grid" id="numGrid"></div>
-        <div class="chips" data-chips="numAmount"></div>
-        <input id="numAmount" type="number" min="1" value="1" inputmode="numeric">
-        <p class="muted" style="margin:-6px 0 12px">Minimum amount: 1 T Coin &middot; Exact number wins 10x</p>
-        <button class="btn" id="numBetBtn">Place Bet</button>
-        <p class="center" id="myNumBet" style="margin-top:8px;font-weight:700;color:var(--maroon)"></p>
-        <h2 style="margin-top:16px">Last 10 Numbers</h2>
-        <div class="results" id="lastNumbers"></div>
-      </div>
-      <div class="server-down hidden" data-down="numberguess"></div>
-    </div>
 
     <div class="card">
       <h2>Last 10 Results</h2>
@@ -323,6 +500,106 @@ body.vip .dice,body.vvip .dice{background:linear-gradient(145deg,rgba(255,255,25
     <div class="card">
       <h2>Leaderboard</h2>
       <div class="list" id="leaderboard"></div>
+    </div>
+  </main>
+
+  <!-- GAME PAGE: Coin Flip -->
+  <main id="page-game-coinflip" class="hidden">
+    <div class="game-page-head">
+      <button class="back-btn" onclick="closeGame()">&larr; Back</button>
+      <h2>Coin Flip</h2>
+    </div>
+
+    <div class="game-wallet" data-wallet="coinflip"><div><div class="gw-lbl">&#128179; My Wallet</div><div><span class="gw-amt wallet-amt">0</span> <span class="gw-unit">T Coins</span></div></div><span class="wallet-delta"></span></div>
+    <div class="card" id="section-coinflip">
+      <div class="game-hero hero-coinflip"><div class="gh-ic">&#129689;</div><div class="gh-txt"><div class="gh-name">Coin Flip</div><div class="gh-sub">Pick HEAD or TAIL. Play any time, no waiting for a round.</div></div><div class="pay-badge">Win 2x</div></div><div class="how-box"><div class="how-title">How to Play</div><div class="how-steps"><div class="how-step"><b>1</b>Pick HEAD or TAIL</div><div class="how-step"><b>2</b>Choose coins</div><div class="how-step"><b>3</b>Tap FLIP</div></div></div><div class="detail-row"><div class="detail-box"><div class="db-num">2x</div><div class="db-lbl">Win Pays</div></div><div class="detail-box"><div class="db-num">50/50</div><div class="db-lbl">Chance</div></div><div class="detail-box"><div class="db-num">Instant</div><div class="db-lbl">Result</div></div></div>
+      <div class="game-body" data-game="coinflip">
+        <div class="coin-wrap"><div class="coin" id="coinFace">T COIN</div></div>
+        <div class="pick-row" id="coinPicks">
+          <button data-pick="HEAD" class="on">HEAD</button>
+          <button data-pick="TAIL">TAIL</button>
+        </div>
+        <div class="chips" data-chips="coinAmount"></div>
+        <input id="coinAmount" type="number" min="1" value="1" inputmode="numeric">
+        <p class="muted" style="margin:-6px 0 12px">Minimum amount: 1 T Coin &middot; Correct side wins 2x</p>
+        <button class="btn" id="flipBtn">FLIP</button>
+        <p class="center" id="coinResult" style="margin-top:10px;font-weight:700"></p>
+        <div class="chosen-box" id="chosen-coinflip"></div>
+        <div class="pick-detail" id="detail-coinflip"></div>
+      </div>
+      <div class="server-down hidden" data-down="coinflip"></div>
+    </div>
+    <div class="card game-history">
+      <h2>Coin Flip &mdash; My Last 10 Games</h2>
+      <div class="list" id="hist-coinflip"><div><span class="muted">Loading...</span></div></div>
+    </div>
+  </main>
+
+  <!-- GAME PAGE: Dice Roll -->
+  <main id="page-game-dice" class="hidden">
+    <div class="game-page-head">
+      <button class="back-btn" onclick="closeGame()">&larr; Back</button>
+      <h2>Dice Roll</h2>
+    </div>
+
+    <div class="game-wallet" data-wallet="dice"><div><div class="gw-lbl">&#128179; My Wallet</div><div><span class="gw-amt wallet-amt">0</span> <span class="gw-unit">T Coins</span></div></div><span class="wallet-delta"></span></div>
+    <div class="card" id="section-dice">
+      <div class="game-hero hero-dice"><div class="gh-ic">&#127922;</div><div class="gh-txt"><div class="gh-name">Dice Roll</div><div class="gh-sub">Pick 1, 2 or 3. The dice shows only 1, 2 or 3.</div></div><div class="pay-badge">Win 3x</div></div><div class="how-box"><div class="how-title">How to Play</div><div class="how-steps"><div class="how-step"><b>1</b>Pick 1, 2 or 3</div><div class="how-step"><b>2</b>Choose coins</div><div class="how-step"><b>3</b>Tap ROLL</div></div></div><div class="detail-row"><div class="detail-box"><div class="db-num">3x</div><div class="db-lbl">Win Pays</div></div><div class="detail-box"><div class="db-num">1 in 3</div><div class="db-lbl">Chance</div></div><div class="detail-box"><div class="db-num">Instant</div><div class="db-lbl">Result</div></div></div>
+      <div class="game-body" data-game="dice">
+        <div class="dice-wrap"><div class="dice" id="diceFace"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="pick-row" id="dicePicks">
+          <button data-pick="1" class="on">1</button>
+          <button data-pick="2">2</button>
+          <button data-pick="3">3</button>
+        </div>
+        <div class="chips" data-chips="diceAmount"></div>
+        <input id="diceAmount" type="number" min="1" value="1" inputmode="numeric">
+        <p class="muted" style="margin:-6px 0 12px">Minimum amount: 1 T Coin &middot; Correct number wins 3x</p>
+        <button class="btn" id="rollBtn">ROLL</button>
+        <p class="center" id="diceResult" style="margin-top:10px;font-weight:700"></p>
+        <div class="chosen-box" id="chosen-dice"></div>
+        <div class="pick-detail" id="detail-dice"></div>
+      </div>
+      <div class="server-down hidden" data-down="dice"></div>
+    </div>
+    <div class="card game-history">
+      <h2>Dice Roll &mdash; My Last 10 Games</h2>
+      <div class="list" id="hist-dice"><div><span class="muted">Loading...</span></div></div>
+    </div>
+  </main>
+
+  <!-- GAME PAGE: Number Guess -->
+  <main id="page-game-numberguess" class="hidden">
+    <div class="game-page-head">
+      <button class="back-btn" onclick="closeGame()">&larr; Back</button>
+      <h2>Number Guess</h2>
+    </div>
+
+    <div class="game-wallet" data-wallet="numberguess"><div><div class="gw-lbl">&#128179; My Wallet</div><div><span class="gw-amt wallet-amt">0</span> <span class="gw-unit">T Coins</span></div></div><span class="wallet-delta"></span></div>
+    <div class="card" id="section-numberguess">
+      <div class="game-hero hero-numberguess"><div class="gh-ic">1-10</div><div class="gh-txt"><div class="gh-name">Number Guess</div><div class="gh-sub">One number from 1 to 10 every round. Exact number wins big.</div></div><div class="pay-badge">Win 10x</div></div><div class="how-box"><div class="how-title">How to Play</div><div class="how-steps"><div class="how-step"><b>1</b>Pick a number 1-10</div><div class="how-step"><b>2</b>Choose coins</div><div class="how-step"><b>3</b>Result in 2 minutes</div></div></div><div class="detail-row"><div class="detail-box"><div class="db-num">10x</div><div class="db-lbl">Win Pays</div></div><div class="detail-box"><div class="db-num">1 in 10</div><div class="db-lbl">Chance</div></div><div class="detail-box"><div class="db-num">1 Coin</div><div class="db-lbl">Minimum</div></div></div>
+      <div class="game-body" data-game="numberguess">
+        <div class="row" style="align-items:center">
+          <div><div class="muted">Round</div><strong id="numRoundId">-</strong></div>
+          <div class="timer" id="numTimer">2:00</div>
+          <div style="text-align:right"><div class="muted">Status</div><strong id="numStatus">Open</strong></div>
+        </div>
+        <div class="num-grid" id="numGrid"></div>
+        <div class="chips" data-chips="numAmount"></div>
+        <input id="numAmount" type="number" min="1" value="1" inputmode="numeric">
+        <p class="muted" style="margin:-6px 0 12px">Minimum amount: 1 T Coin &middot; Exact number wins 10x</p>
+        <button class="btn" id="numBetBtn">Place Bet</button>
+        <p class="center" id="myNumBet" style="margin-top:8px;font-weight:700;color:var(--maroon)"></p>
+        <div class="chosen-box" id="chosen-numberguess"></div>
+        <div class="pick-detail" id="detail-numberguess"></div>
+        <h2 style="margin-top:16px">Last 10 Numbers</h2>
+        <div class="results" id="lastNumbers"></div>
+      </div>
+      <div class="server-down hidden" data-down="numberguess"></div>
+    </div>
+    <div class="card game-history">
+      <h2>Number Guess &mdash; My Last 10 Games</h2>
+      <div class="list" id="hist-numberguess"><div><span class="muted">Loading...</span></div></div>
     </div>
   </main>
 
@@ -415,6 +692,23 @@ body.vip .dice,body.vvip .dice{background:linear-gradient(145deg,rgba(255,255,25
 
   <!-- PROFILE -->
   <main id="page-profile" class="hidden">
+    <div class="card" style="text-align:center">
+      <h2>Profile Photo</h2>
+      <span class="avatar lg" id="profileAvatar">T</span>
+      <div class="row" style="margin-top:14px">
+        <button class="btn" id="photoBtn">Add / Change Photo</button>
+        <button class="ghost hidden" id="photoRemoveBtn">Remove Photo</button>
+      </div>
+      <input type="file" id="profilePhoto" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden">
+      <p class="muted" style="margin-top:10px">Your photo shows in the header, leaderboard and chat.</p>
+    </div>
+    <div class="card">
+      <h2>Settings</h2>
+      <div class="toggle-row"><span><strong>Dark Mode</strong><br><span class="muted">Easy on the eyes at night</span></span>
+        <button class="switch" id="darkToggle" aria-label="Dark mode"><i></i></button></div>
+      <div class="toggle-row"><span><strong>Game Sound</strong><br><span class="muted">Win, lose and button sounds</span></span>
+        <button class="switch" id="soundToggle" aria-label="Game sound"><i></i></button></div>
+    </div>
     <div class="card"><h2>Profile</h2><div class="list" id="profileList"></div></div>
     <div class="card">
       <h2>Change Password</h2>
@@ -458,6 +752,24 @@ body.vip .dice,body.vvip .dice{background:linear-gradient(145deg,rgba(255,255,25
   <p class="muted center" style="margin-top:8px">Photos are deleted automatically after 2 days.</p>
   <button class="link" data-close>Close</button>
 </div></div>
+
+<!-- NOTIFICATIONS SHEET -->
+<div class="modal" id="notifModal"><div class="sheet">
+  <h2>Notifications</h2>
+  <div id="notifList"></div>
+  <button class="btn" id="notifReadAll">Mark All Read</button>
+  <button class="link" data-close>Close</button>
+</div></div>
+
+<!-- BROADCAST POPUP -->
+<div class="modal broadcast-modal" id="broadcastModal">
+  <div class="broadcast-sheet">
+    <button class="broadcast-x" id="broadcastClose" aria-label="Close">&#10005;</button>
+    <img id="broadcastImg" class="hidden" alt="">
+    <div class="broadcast-msg" id="broadcastMsg"></div>
+    <p class="muted" id="broadcastCount" style="margin-top:14px"></p>
+  </div>
+</div>
 
 <!-- RESULT SHEET -->
 <div class="modal" id="resultModal"><div class="sheet win-pop">
@@ -506,12 +818,39 @@ $('changePassBtn').onclick = async () => {
 
 function showApp(){
   $('authView').classList.add('hidden'); $('appView').classList.remove('hidden');
-  renderMe(); refreshGame(); refreshGames(); refreshLists(); loadAnnouncement(); loadRefer();
+  renderMe(); refreshGame(); refreshGames(); refreshLists(); loadAnnouncement(); loadRefer(); loadNotifications(); showBroadcasts();
+}
+let lastBalance = null, walletDeltaTimer = null;
+function setWallet(balance){
+  if(typeof balance !== 'number' || isNaN(balance)) return;
+  const prev = lastBalance;
+  lastBalance = balance;
+  if(me) me.balance = balance;
+  $('balance').textContent = balance;
+  document.querySelectorAll('.wallet-amt').forEach(el => {
+    el.textContent = balance;
+    if(prev !== null && prev !== balance){
+      el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+    }
+  });
+  if(prev !== null && prev !== balance){
+    const diff = balance - prev;
+    document.querySelectorAll('.wallet-delta').forEach(el => {
+      el.textContent = (diff > 0 ? '+' : '') + diff + ' T Coins';
+      el.className = 'wallet-delta show ' + (diff > 0 ? 'pos' : 'neg');
+    });
+    clearTimeout(walletDeltaTimer);
+    walletDeltaTimer = setTimeout(() =>
+      document.querySelectorAll('.wallet-delta').forEach(el => el.classList.remove('show')), 3000);
+  }
 }
 function renderMe(){
   if(!me) return;
   $('headUser').textContent = me.username; $('headId').textContent = me.id;
-  $('headLevel').textContent = me.level; $('balance').textContent = me.balance;
+  renderAvatar($('headAvatar'), me.photo, me.username);
+  renderAvatar($('profileAvatar'), me.photo, me.username);
+  $('photoRemoveBtn').classList.toggle('hidden', !me.photo);
+  $('headLevel').textContent = me.level; setWallet(me.balance);
   $('streak').textContent = me.winStreak;
   const mem = me.membership || null;
   document.body.classList.toggle('vip', !!mem && mem.tier === 'vip');
@@ -552,17 +891,24 @@ async function refreshMe(){ try{ me = (await api('/api/me')).user; renderMe(); }
 const chipsEl = $('chips');
 [1,2,5,10,50].forEach(v=>{
   const b=document.createElement('button'); b.className='chip'+(v===1?' on':''); b.textContent=v;
-  b.onclick=()=>{ $('betAmount').value=v;
+  b.onclick=()=>{ $('betAmount').value=v; renderDetails();
     [...chipsEl.children].forEach(c=>c.classList.remove('on')); b.classList.add('on'); };
   chipsEl.appendChild(b);
 });
 async function bet(pick){
+  $('betBig').classList.toggle('picked', pick === 'BIG');
+  $('betSmall').classList.toggle('picked', pick === 'SMALL');
+  $('betBig').classList.toggle('dimmed', pick !== 'BIG');
+  $('betSmall').classList.toggle('dimmed', pick !== 'SMALL');
+  setDetail('bigsmall', pick, 'Placing your bet...');
   try {
     const amount = Math.floor(Number($('betAmount').value));
-    await post('/api/bet', {pick, amount});
+    const d = await post('/api/bet', {pick, amount});
+    if(d && typeof d.balance === 'number') setWallet(d.balance);
+    setDetail('bigsmall', pick, 'Bet placed. Waiting for result.');
     toast('Your pick: ' + pick + ' - ' + amount + ' T Coins placed.');
-    refreshMe(); refreshGame();
-  } catch(e){ toast(e.message); }
+    refreshMe(); refreshGame(); refreshLists();
+  } catch(e){ setDetail('bigsmall', pick, 'Bet not placed. ' + e.message, 'pd-lose'); toast(e.message); }
 }
 $('betBig').onclick = () => bet('BIG');
 $('betSmall').onclick = () => bet('SMALL');
@@ -583,9 +929,11 @@ async function refreshGame(){
     $('roundStatus').style.color = (g.paused || g.round.locked) ? 'var(--red)' : 'var(--green)';
     if(g.games){ gamesOn = g.games; renderGames(); }
     $('betBig').disabled = $('betSmall').disabled = g.round.locked || g.paused;
-    $('betBig').style.opacity = $('betSmall').style.opacity = (g.round.locked || g.paused) ? .5 : 1;
+    $('betBig').style.opacity = $('betSmall').style.opacity = (g.round.locked || g.paused) ? .5 : '';
     $('myBet').textContent = g.myBets.length
       ? 'Your pick: ' + g.myBets.map(b=>b.pick+' ('+b.amount+')').join(', ') : '';
+    if(g.myBets.length) setDetail('bigsmall',
+      g.myBets.map(b=>b.pick).join(', '), 'Bet placed. Waiting for result.');
     $('lastResults').innerHTML = g.lastResults.map(r =>
       '<div class="dot '+(r.result==='BIG'?'B':'S')+'" title="Round '+r.id+'">'+(r.result==='BIG'?'BIG':'SML')+'</div>').join('');
   } catch(e){}
@@ -601,10 +949,40 @@ async function checkResult(){
           $('resultTitle').style.color = p.won ? 'var(--green)' : 'var(--red)';
           $('resultSub').textContent = 'Result: ' + p.result + ' - Your pick: ' + p.pick;
           $('resultModal').classList.add('open');
+          playSound(p.won ? 'win' : 'lose');
+          setDetail('bigsmall', p.pick,
+            p.won ? 'Result: ' + p.result + '. You Win +' + p.payout + ' T Coins.'
+                  : 'Result: ' + p.result + '. You Lose -' + p.amount + ' T Coins.',
+            p.won ? 'pd-win' : 'pd-lose');
         }
       }
     }
   } catch(e){}
+}
+function gameHistoryRows(rows, pickLabel){
+  if(!rows || !rows.length) return '<div><span class="muted">No games played yet.</span></div>';
+  return rows.slice(0, 10).map(p => {
+    const when = new Date(p.at).toLocaleString([], {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'});
+    const result = p.settled === false ? 'Waiting for result' : 'Result: ' + p.result;
+    const outcome = p.settled === false
+      ? '<span class="gh-live">Live</span>'
+      : (p.won ? '<span class="gh-win">You Win +' + p.payout + '</span>'
+               : '<span class="gh-lose">You Lose -' + p.amount + '</span>');
+    return '<div><span>' + pickLabel(p) + ' &middot; ' + p.amount + ' T Coins<br>' +
+      '<span class="muted">' + result + ' &middot; ' + when + '</span></span>' + outcome + '</div>';
+  }).join('');
+}
+function renderGameHistories(h){
+  const gh = h.gameHistory || {};
+  const byAt = arr => (arr || []).slice().sort((a,b) => b.at - a.at);
+  const bigsmall = gh.bigsmall || byAt(h.predictions);
+  const coinflip = gh.coinflip || byAt((h.plays||[]).filter(p => p.game === 'coinflip'));
+  const dice = gh.dice || byAt((h.plays||[]).filter(p => p.game === 'dice'));
+  const numberguess = gh.numberguess || byAt(h.numberBets);
+  $('hist-bigsmall').innerHTML = gameHistoryRows(bigsmall, p => 'Round #' + p.roundId + ' &middot; Pick: ' + p.pick);
+  $('hist-coinflip').innerHTML = gameHistoryRows(coinflip, p => 'Pick: ' + p.pick);
+  $('hist-dice').innerHTML = gameHistoryRows(dice, p => 'Pick: ' + p.pick);
+  $('hist-numberguess').innerHTML = gameHistoryRows(numberguess, p => 'Round #' + p.roundId + ' &middot; Pick: Number ' + p.number);
 }
 async function refreshLists(){
   try {
@@ -628,9 +1006,10 @@ async function refreshLists(){
       .sort((a,b) => b.at - a.at).slice(0, 60);
     $('histList').innerHTML = histRows.length ? histRows.map(r => r.html).join('')
       : '<div><span class="muted">No games played yet.</span></div>';
+    renderGameHistories(h);
     const lb = await api('/api/leaderboard');
     $('leaderboard').innerHTML = lb.leaderboard.length ? lb.leaderboard.map(r =>
-      '<div><span class="'+(r.tier==='vip'?'lb-vip':r.tier==='vvip'?'lb-vvip':'')+'">#'+r.rank+' '+(r.membership?'\u265B ':'')+r.username+(r.membership?' ('+r.membership+')':'')+'</span><strong>'+r.balance+' T Coins</strong></div>').join('')
+      '<div><span class="lb-row">'+avatarHtml(r.photo, r.username, 'sm')+'<span class="'+(r.tier==='vip'?'lb-vip':r.tier==='vvip'?'lb-vvip':'')+'">#'+r.rank+' '+(r.membership?'\u265B ':'')+escHtml(r.username)+(r.membership?' ('+r.membership+')':'')+'</span></span><strong>'+r.balance+' T Coins</strong></div>').join('')
       : '<div><span class="muted">No players yet.</span></div>';
   } catch(e){}
 }
@@ -677,39 +1056,116 @@ function showPhotoFull(src){
   }
   ov.querySelector('img').src = src;
 }
+function escHtml(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function avatarHtml(photo, name, cls){
+  const initial = escHtml(String(name || 'T').trim().charAt(0).toUpperCase() || 'T');
+  return '<span class="avatar ' + (cls||'') + '">' +
+    (photo ? '<img src="' + photo + '" alt="">' : initial) + '</span>';
+}
+function renderAvatar(el, photo, name){
+  if(!el) return;
+  el.innerHTML = photo ? '<img src="' + photo + '" alt="">'
+    : escHtml(String(name || 'T').trim().charAt(0).toUpperCase() || 'T');
+}
 function chatMsgHtml(m, mine){
-  let h = '<div class="msg ' + (mine ? 'me' : 'them') + '">';
+  let h = '<div class="msg-row ' + (mine ? 'me' : 'them') + '">' +
+    (mine ? avatarHtml(me && me.photo, me && me.username, 'sm')
+          : '<span class="avatar sm">A</span>') +
+    '<div class="msg ' + (mine ? 'me' : 'them') + '">';
   if(m.photo) h += '<img class="chat-photo" src="' + m.photo + '" alt="Photo" onclick="showPhotoFull(this.src)">';
   else if(m.photoExpired) h += '<div class="photo-expired">Photo expired</div>';
   if(m.text) h += '<div>' + m.text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</div>';
-  return h + '</div>';
+  return h + '</div></div>';
 }
 
+
+
+/* per-game detail box: chosen, coins placed, win amount, result */
+const detailState = {
+  bigsmall:{pick:'Not chosen yet', status:'Choose BIG or SMALL to play.', cls:''},
+  coinflip:{pick:'HEAD', status:'Ready. Tap FLIP to play.', cls:''},
+  dice:{pick:'Number 1', status:'Ready. Tap ROLL to play.', cls:''},
+  numberguess:{pick:'Number 1', status:'Pick a number and place your bet.', cls:''}
+};
+const DETAIL_CFG = {
+  bigsmall:{input:'betAmount', mult:2},
+  coinflip:{input:'coinAmount', mult:2},
+  dice:{input:'diceAmount', mult:3},
+  numberguess:{input:'numAmount', mult:10}
+};
+function renderDetails(){
+  Object.keys(DETAIL_CFG).forEach(key => {
+    const el = $('detail-' + key); if(!el) return;
+    const cfg = DETAIL_CFG[key], st = detailState[key];
+    const amount = Math.max(0, Math.floor(Number($(cfg.input).value)) || 0);
+    const cb = $('chosen-' + key);
+    if(cb){
+      const chosenText = st.pick === 'Not chosen yet'
+        ? 'Choose your pick to play'
+        : 'You chose: ' + st.pick + ' \u00B7 ' + amount + ' T Coins \u00B7 Win ' + (amount * cfg.mult);
+      if(cb.dataset.text !== chosenText){
+        cb.dataset.text = chosenText;
+        cb.innerHTML = '<span class="cb-check">\u2713</span><span class="cb-text">' + chosenText + '</span>';
+        cb.classList.remove('pop'); void cb.offsetWidth; cb.classList.add('pop');
+      }
+    }
+    el.innerHTML = '<div class="pd-title">Your Game Detail</div>' +
+      '<div class="pd-row"><span>You Chose</span><strong>' + st.pick + '</strong></div>' +
+      '<div class="pd-row"><span>Coins Placed</span><strong>' + amount + ' T Coins</strong></div>' +
+      '<div class="pd-row"><span>If You Win</span><strong class="pd-win">' + (amount * cfg.mult) + ' T Coins (' + cfg.mult + 'x)</strong></div>' +
+      '<div class="pd-row"><span>Status</span><strong class="pd-status ' + st.cls + '">' + st.status + '</strong></div>';
+  });
+}
+function setDetail(key, pick, status, cls){
+  if(pick !== null) detailState[key].pick = pick;
+  if(status !== null) detailState[key].status = status;
+  detailState[key].cls = cls || '';
+  renderDetails();
+}
+['betAmount','coinAmount','diceAmount','numAmount'].forEach(id =>
+  $(id).addEventListener('input', renderDetails));
 
 /* extra games */
 const GAME_INFO = [
   {key:'bigsmall', name:'BIG & SMALL', icon:'\u25B2\u25BC', sub:'Win 2x', target:'page-home'},
-  {key:'coinflip', name:'Coin Flip', icon:'\uD83E\uDE99', sub:'HEAD / TAIL \u00B7 Win 2x', target:'section-coinflip'},
-  {key:'dice', name:'Dice Roll', icon:'\uD83C\uDFB2', sub:'1, 2 or 3 \u00B7 Win 3x', target:'section-dice'},
-  {key:'numberguess', name:'Number Guess', icon:'\uD83D\uDD22', sub:'1 to 10 \u00B7 Win 10x', target:'section-numberguess'}
+  {key:'coinflip', name:'Coin Flip', icon:'\uD83E\uDE99', sub:'HEAD / TAIL', pay:'Win 2x', how:'Pick a side, flip the coin, instant result.', target:'page-game-coinflip'},
+  {key:'dice', name:'Dice Roll', icon:'\uD83C\uDFB2', sub:'Number 1, 2 or 3', pay:'Win 3x', how:'Pick your number and roll the dice.', target:'page-game-dice'},
+  {key:'numberguess', name:'1-10', sub:'Exact number wins', pay:'Win 10x', how:'Guess the round number from 1 to 10.', target:'page-game-numberguess', title:'Number Guess'}
 ];
 let gamesOn = {bigsmall:true, coinflip:true, dice:true, numberguess:true};
 let coinPick = 'HEAD', dicePick = 1, numPick = 1, playing = false;
-function scrollToGame(key){
-  const g = GAME_INFO.find(x => x.key === key);
-  const el = document.getElementById(g && g.target);
-  if(el) el.scrollIntoView({behavior:'smooth', block:'start'});
+const MAIN_PAGES = ['home','membership','refer','wallet','history','profile'];
+const GAME_PAGES = ['coinflip','dice','numberguess'];
+function showMainPage(page){
+  MAIN_PAGES.forEach(p => $('page-'+p).classList.toggle('hidden', p !== page));
+  GAME_PAGES.forEach(k => $('page-game-'+k).classList.add('hidden'));
+  document.querySelectorAll('#bottomNav button').forEach(x =>
+    x.classList.toggle('on', x.dataset.page === page));
+  window.scrollTo(0,0);
 }
-window.scrollToGame = scrollToGame;
+function openGame(key){
+  if(key === 'bigsmall'){ showMainPage('home'); return; }
+  MAIN_PAGES.forEach(p => $('page-'+p).classList.add('hidden'));
+  GAME_PAGES.forEach(k => $('page-game-'+k).classList.toggle('hidden', k !== key));
+  document.querySelectorAll('#bottomNav button').forEach(x =>
+    x.classList.toggle('on', x.dataset.page === 'home'));
+  window.scrollTo(0,0);
+  refreshMe(); refreshLists(); refreshGames();
+}
+function closeGame(){ showMainPage('home'); refreshLists(); }
+window.openGame = openGame;
+window.closeGame = closeGame;
+window.scrollToGame = openGame;
 let lastGamesJson = '';
 function renderGames(){
   const gj = JSON.stringify(gamesOn);
   if(gj === lastGamesJson && $('gameCards').children.length) return;
   lastGamesJson = gj;
-  $('gameCards').innerHTML = GAME_INFO.map(g => {
+  $('gameCards').innerHTML = GAME_INFO.filter(g => g.key !== 'bigsmall').map(g => {
     const on = gamesOn[g.key];
-    return '<div class="card game-card"><span class="gc-ic">' + g.icon + '</span><h3>' + g.name + '</h3>' +
+    return '<div class="card game-card gc-' + g.key + '"><span class="gc-ic">' + g.icon + '</span><h3>' + (g.title || g.name) + '</h3>' +
       '<div class="muted">' + g.sub + '</div>' +
+      '<div class="gc-how">' + g.how + '</div><span class="gc-pay">' + g.pay + '</span>' +
       '<div class="gc-status ' + (on ? 'gc-on' : 'gc-off') + '">' + (on ? 'LIVE' : 'Server Down') + '</div>' +
       '<button class="' + (on ? 'btn' : 'ghost') + '" onclick="scrollToGame(\'' + g.key + '\')">' +
       (on ? 'Play Now' : 'View') + '</button></div>';
@@ -722,9 +1178,9 @@ function renderGames(){
       if(!on){
         const others = GAME_INFO.filter(x => x.key !== g.key && gamesOn[x.key]);
         el.innerHTML = '<div class="sd-title">Server Down \u2014 Play Next Game</div>' +
-          '<p class="muted">' + g.name + ' is closed right now. Try another game:</p>' +
+          '<p class="muted">' + (g.title || g.name) + ' is closed right now. Try another game:</p>' +
           (others.length ? '<div class="row">' + others.map(o =>
-            '<button class="btn" onclick="scrollToGame(\'' + o.key + '\')">' + o.name + '</button>').join('') + '</div>'
+            '<button class="btn" onclick="scrollToGame(\'' + o.key + '\')">' + (o.title || o.name) + '</button>').join('') + '</div>'
             : '<p class="muted" style="margin-top:10px">All games are down right now. Please try again later.</p>');
       }
     });
@@ -739,18 +1195,18 @@ function makeChips(inputId){
   [1,5,10,25,50,100].forEach(v => {
     const b = document.createElement('button');
     b.className = 'chip' + (v === 1 ? ' on' : ''); b.textContent = v;
-    b.onclick = () => { $(inputId).value = v;
+    b.onclick = () => { $(inputId).value = v; renderDetails();
       [...box.children].forEach(c => c.classList.remove('on')); b.classList.add('on'); };
     box.appendChild(b);
   });
 }
 ['coinAmount','diceAmount','numAmount'].forEach(makeChips);
 document.querySelectorAll('#coinPicks button').forEach(b => b.onclick = () => {
-  coinPick = b.dataset.pick;
+  coinPick = b.dataset.pick; setDetail('coinflip', coinPick, 'Ready. Tap FLIP to play.');
   document.querySelectorAll('#coinPicks button').forEach(x => x.classList.toggle('on', x === b));
 });
 document.querySelectorAll('#dicePicks button').forEach(b => b.onclick = () => {
-  dicePick = Number(b.dataset.pick);
+  dicePick = Number(b.dataset.pick); setDetail('dice', 'Number ' + dicePick, 'Ready. Tap ROLL to play.');
   document.querySelectorAll('#dicePicks button').forEach(x => x.classList.toggle('on', x === b));
   showDice(dicePick);
 });
@@ -763,54 +1219,71 @@ showDice(1);
 for(let n = 1; n <= 10; n++){
   const b = document.createElement('button');
   b.textContent = n; if(n === 1) b.className = 'on';
-  b.onclick = () => { numPick = n;
+  b.onclick = () => { numPick = n; setDetail('numberguess', 'Number ' + n, 'Pick a number and place your bet.');
     [...$('numGrid').children].forEach(x => x.classList.toggle('on', Number(x.textContent) === n)); };
   $('numGrid').appendChild(b);
 }
+renderDetails();
 function newRequestId(){ return 'r' + Date.now() + Math.random().toString(36).slice(2, 10); }
 $('flipBtn').onclick = async () => {
   if(playing) return; playing = true; $('flipBtn').disabled = true;
+  setDetail('coinflip', coinPick, 'Coin is flipping...');
   const coin = $('coinFace');
   coin.classList.remove('flipping'); void coin.offsetWidth; coin.classList.add('flipping');
   coin.textContent = '?';
   try {
     const amount = Math.floor(Number($('coinAmount').value));
+    if(me && amount >= 1 && amount <= me.balance) setWallet(me.balance - amount);
     const d = await post('/api/play/coinflip', {pick: coinPick, amount, requestId: newRequestId()});
     setTimeout(() => {
       coin.textContent = d.result;
       $('coinResult').textContent = d.won ? 'You Win +' + d.payout + ' T Coins'
         : 'You Lose -' + d.amount + ' T Coins';
       $('coinResult').style.color = d.won ? 'var(--green)' : 'var(--red)';
-      refreshMe(); refreshLists();
+      setDetail('coinflip', coinPick,
+        'Result: ' + d.result + '. ' + (d.won ? 'You Win +' + d.payout + ' T Coins.' : 'You Lose -' + d.amount + ' T Coins.'),
+        d.won ? 'pd-win' : 'pd-lose');
+      if(typeof d.balance === 'number') setWallet(d.balance);
+      playSound(d.won ? 'win' : 'lose');
+      refreshMe(); refreshLists(); loadNotifications();
     }, 1100);
-  } catch(e){ coin.textContent = 'T COIN'; toast(e.message); refreshGames(); }
+  } catch(e){ coin.textContent = 'T COIN'; setDetail('coinflip', coinPick, 'Not played. ' + e.message, 'pd-lose'); toast(e.message); refreshGames(); refreshMe(); }
   setTimeout(() => { playing = false; $('flipBtn').disabled = false; }, 1200);
 };
 $('rollBtn').onclick = async () => {
   if(playing) return; playing = true; $('rollBtn').disabled = true;
+  setDetail('dice', 'Number ' + dicePick, 'Dice is rolling...');
   const dice = $('diceFace');
   dice.classList.remove('rolling'); void dice.offsetWidth; dice.classList.add('rolling');
   const spin = setInterval(() => showDice(1 + Math.floor(Math.random() * 3)), 110);
   try {
     const amount = Math.floor(Number($('diceAmount').value));
+    if(me && amount >= 1 && amount <= me.balance) setWallet(me.balance - amount);
     const d = await post('/api/play/dice', {pick: dicePick, amount, requestId: newRequestId()});
     setTimeout(() => {
       clearInterval(spin); showDice(d.result);
       $('diceResult').textContent = d.won ? 'You Win +' + d.payout + ' T Coins'
         : 'You Lose -' + d.amount + ' T Coins';
       $('diceResult').style.color = d.won ? 'var(--green)' : 'var(--red)';
-      refreshMe(); refreshLists();
+      setDetail('dice', 'Number ' + dicePick,
+        'Result: Number ' + d.result + '. ' + (d.won ? 'You Win +' + d.payout + ' T Coins.' : 'You Lose -' + d.amount + ' T Coins.'),
+        d.won ? 'pd-win' : 'pd-lose');
+      if(typeof d.balance === 'number') setWallet(d.balance);
+      playSound(d.won ? 'win' : 'lose');
+      refreshMe(); refreshLists(); loadNotifications();
     }, 900);
-  } catch(e){ clearInterval(spin); showDice(dicePick); toast(e.message); refreshGames(); }
+  } catch(e){ clearInterval(spin); showDice(dicePick); setDetail('dice', 'Number ' + dicePick, 'Not played. ' + e.message, 'pd-lose'); toast(e.message); refreshGames(); refreshMe(); }
   setTimeout(() => { playing = false; $('rollBtn').disabled = false; }, 1000);
 };
 $('numBetBtn').onclick = async () => {
   try {
     const amount = Math.floor(Number($('numAmount').value));
-    await post('/api/number/bet', {number: numPick, amount});
+    const d = await post('/api/number/bet', {number: numPick, amount});
+    if(d && typeof d.balance === 'number') setWallet(d.balance);
+    setDetail('numberguess', 'Number ' + numPick, 'Bet placed. Waiting for result.');
     toast('Your pick: Number ' + numPick + ' - ' + amount + ' T Coins placed.');
-    refreshMe(); refreshGames();
-  } catch(e){ toast(e.message); refreshGames(); }
+    refreshMe(); refreshGames(); refreshLists();
+  } catch(e){ setDetail('numberguess', 'Number ' + numPick, 'Bet not placed. ' + e.message, 'pd-lose'); toast(e.message); refreshGames(); }
 };
 let lastNumRoundId = null;
 async function refreshGames(){
@@ -818,7 +1291,9 @@ async function refreshGames(){
     const g = await api('/api/games');
     gamesOn = g.games || gamesOn;
     renderGames();
-    if(lastNumRoundId !== null && g.numberRound.id !== lastNumRoundId){ refreshMe(); refreshLists(); }
+    if(lastNumRoundId !== null && g.numberRound.id !== lastNumRoundId){ refreshMe(); refreshLists();
+      if(detailState.numberguess.status.indexOf('Waiting') > -1)
+        setDetail('numberguess', null, 'Round finished. See result in history below.'); }
     lastNumRoundId = g.numberRound.id;
     $('numRoundId').textContent = '#' + g.numberRound.id;
     const s = g.numberRound.secondsLeft;
@@ -829,6 +1304,8 @@ async function refreshGames(){
     $('numBetBtn').style.opacity = g.numberRound.locked ? .5 : 1;
     $('myNumBet').textContent = g.myNumberBets.length
       ? 'Your pick: ' + g.myNumberBets.map(b => 'Number ' + b.number + ' (' + b.amount + ')').join(', ') : '';
+    if(g.myNumberBets.length) setDetail('numberguess',
+      g.myNumberBets.map(b => 'Number ' + b.number).join(', '), 'Bet placed. Waiting for result.');
     $('lastNumbers').innerHTML = g.lastNumberResults.map(r =>
       '<div class="dot num-dot" title="Round ' + r.id + '">' + r.result + '</div>').join('');
   } catch(e){}
@@ -959,16 +1436,145 @@ $('claimMember').onclick = async () => {
 /* bottom nav */
 document.querySelectorAll('#bottomNav button').forEach(b => {
   b.onclick = () => {
-    document.querySelectorAll('#bottomNav button').forEach(x=>x.classList.remove('on'));
-    b.classList.add('on');
-    ['home','membership','refer','wallet','history','profile'].forEach(p =>
-      $('page-'+p).classList.toggle('hidden', p !== b.dataset.page));
-    if(b.dataset.page !== 'home') refreshLists();
+    showMainPage(b.dataset.page);
+    refreshLists();
     if(b.dataset.page === 'membership') refreshMe();
     if(b.dataset.page === 'refer') loadRefer();
-    window.scrollTo(0,0);
   };
 });
+
+
+/* ===== profile photo ===== */
+$('photoBtn').onclick = () => $('profilePhoto').click();
+$('profilePhoto').addEventListener('change', async () => {
+  const f = $('profilePhoto').files[0]; $('profilePhoto').value = '';
+  if(!f) return;
+  try {
+    toast('Saving photo...');
+    const photo = await compressPhoto(f, 200, 180*1024);
+    const d = await post('/api/profile/photo', {photo});
+    me = d.user; renderMe(); refreshLists();
+    toast('Profile photo saved.');
+  } catch(e){ toast(e.message); }
+});
+$('photoRemoveBtn').onclick = async () => {
+  try {
+    const d = await post('/api/profile/photo', {photo:''});
+    me = d.user; renderMe(); refreshLists();
+    toast('Profile photo removed.');
+  } catch(e){ toast(e.message); }
+};
+
+/* ===== notifications ===== */
+let notifData = [];
+function renderNotifications(){
+  const unread = notifData.filter(n => !n.read).length;
+  const badge = $('notifBadge');
+  badge.textContent = unread > 99 ? '99+' : unread;
+  badge.classList.toggle('hidden', !unread);
+  $('notifList').innerHTML = notifData.length ? notifData.map(n =>
+    '<div class="notif-row ' + (n.read ? 'read' : 'unread') + '" data-notif="' + n.id + '">' +
+    '<span class="notif-dot"></span><span style="flex:1"><span class="nt">' + escHtml(n.title) + '</span><br>' +
+    escHtml(n.text) + '<br><span class="muted">' + new Date(n.at).toLocaleString() + '</span></span></div>').join('')
+    : '<p class="muted center" style="padding:14px 0">No notifications yet.</p>';
+  document.querySelectorAll('[data-notif]').forEach(el => el.onclick = async () => {
+    try {
+      const d = await post('/api/notifications/read', {id: el.dataset.notif});
+      notifData = d.notifications || []; renderNotifications();
+    } catch(e){}
+  });
+}
+async function loadNotifications(){
+  if(!me) return;
+  try {
+    const d = await api('/api/notifications');
+    notifData = d.notifications || []; renderNotifications();
+  } catch(e){}
+}
+$('bellBtn').onclick = () => { loadNotifications(); $('notifModal').classList.add('open'); };
+$('notifReadAll').onclick = async () => {
+  try {
+    const d = await post('/api/notifications/read', {});
+    notifData = d.notifications || []; renderNotifications();
+  } catch(e){ toast(e.message); }
+};
+
+/* ===== dark mode ===== */
+function applyDark(on){
+  document.documentElement.classList.toggle('dark', on);
+  $('darkToggle').classList.toggle('on', on);
+  try { localStorage.setItem('tcoin_dark', on ? '1' : '0'); } catch(e){}
+}
+$('darkToggle').onclick = () =>
+  applyDark(!document.documentElement.classList.contains('dark'));
+applyDark(document.documentElement.classList.contains('dark'));
+
+/* ===== game sound (WebAudio, no files) ===== */
+let soundOn = true;
+try { soundOn = localStorage.getItem('tcoin_sound') !== '0'; } catch(e){}
+let audioCtx = null;
+function tone(freq, start, dur, type, vol){
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type || 'sine'; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol || 0.12, audioCtx.currentTime + start);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + start + dur);
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(audioCtx.currentTime + start); o.stop(audioCtx.currentTime + start + dur);
+}
+function playSound(kind){
+  if(!soundOn) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    if(kind === 'win'){ tone(660,0,.16,'triangle',.14); tone(880,.12,.18,'triangle',.14); tone(1320,.24,.3,'triangle',.14); }
+    else if(kind === 'lose'){ tone(320,0,.2,'sine',.1); tone(210,.16,.32,'sine',.1); }
+    else tone(740,0,.06,'square',.035);
+  } catch(e){}
+}
+function applySound(on){
+  soundOn = on;
+  $('soundToggle').classList.toggle('on', on);
+  $('soundBtn').innerHTML = on ? '&#128266;' : '&#128263;';
+  try { localStorage.setItem('tcoin_sound', on ? '1' : '0'); } catch(e){}
+}
+$('soundToggle').onclick = () => { applySound(!soundOn); if(soundOn) playSound('click'); };
+$('soundBtn').onclick = () => { applySound(!soundOn); if(soundOn) playSound('click'); };
+applySound(soundOn);
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('button');
+  if(b && b.id !== 'soundBtn' && b.id !== 'soundToggle') playSound('click');
+});
+
+/* ===== admin broadcast popup queue =====
+   Shows on every app open / login. Closing hides it only for this
+   session (in-memory); next login or app open shows it again. */
+let broadcastQueue = [], broadcastIndex = 0;
+const broadcastDismissed = new Set();
+function renderBroadcast(){
+  const b = broadcastQueue[broadcastIndex];
+  if(!b){ $('broadcastModal').classList.remove('open'); return; }
+  const img = $('broadcastImg');
+  if(b.photo){ img.src = b.photo; img.classList.remove('hidden'); }
+  else { img.removeAttribute('src'); img.classList.add('hidden'); }
+  $('broadcastMsg').textContent = b.message || '';
+  $('broadcastCount').textContent = broadcastQueue.length > 1
+    ? (broadcastIndex + 1) + ' of ' + broadcastQueue.length : '';
+  $('broadcastModal').classList.add('open');
+}
+async function showBroadcasts(){
+  try {
+    const d = await api('/api/broadcasts');
+    broadcastQueue = (d.broadcasts || []).filter(b => !broadcastDismissed.has(b.id));
+    broadcastIndex = 0;
+    renderBroadcast();
+  } catch(e){}
+}
+$('broadcastClose').onclick = () => {
+  const b = broadcastQueue[broadcastIndex];
+  if(b) broadcastDismissed.add(b.id);
+  broadcastIndex++;
+  renderBroadcast();
+};
 
 /* boot */
 (async () => {
@@ -976,6 +1582,7 @@ document.querySelectorAll('#bottomNav button').forEach(b => {
   catch(e){ $('authView').classList.remove('hidden'); }
   setInterval(() => { if(me){ refreshGame(); refreshGames(); } }, 1000);
   setInterval(() => { if(me && $('chatModal').classList.contains('open')) loadChat(); }, 4000);
+  setInterval(() => { if(me) loadNotifications(); }, 15000);
 })();
 </script>
 </body>
