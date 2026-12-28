@@ -713,6 +713,40 @@ html.dark .rps-hand{background:linear-gradient(145deg,#3a2430,#25161d);border-co
 .help-chat-box{max-height:300px;overflow:auto;background:var(--sand);border-radius:14px;padding:12px;margin:12px 0;text-align:left}
 html.dark .help-chat-box{background:#1d1117}
 @media (prefers-reduced-motion:reduce){.rps-hand.shaking{animation:none}.confetti-piece{display:none}}
+
+/* ===== mines + quiz duel ===== */
+.hero-mines .gh-ic{background:linear-gradient(145deg,#2b1a21,#521C32);color:#fff}
+.game-card.gc-mines{border-top-color:#2b1a21}
+.hero-quizduel .gh-ic{background:linear-gradient(145deg,#fdf0f3,#f3d9e2);color:var(--maroon)}
+.game-card.gc-quizduel{border-top-color:var(--green)}
+.mines-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:14px 0}
+.mines-grid button{aspect-ratio:1;padding:0;font-size:22px;border-radius:14px;
+  background:linear-gradient(160deg,#fdf0f3,var(--grey));color:var(--maroon);
+  box-shadow:0 4px 10px rgba(82,28,50,.14),inset 0 1px 0 #fff}
+.mines-grid button.safe{background:linear-gradient(160deg,#35c184,var(--green) 60%,#0f6b43);color:#fff}
+.mines-grid button.bomb{background:linear-gradient(160deg,#e05260,var(--red) 60%,#8f1d23);color:#fff}
+.mines-grid button:disabled{opacity:.85}
+#minesStartBtn,#minesCollectBtn,#quizJoinBtn{background:linear-gradient(160deg,#22a06b,var(--green) 55%,#0f6b43);color:#fff;
+  font-size:18px;padding:16px;letter-spacing:.5px;box-shadow:0 10px 24px rgba(24,139,89,.38),inset 0 1px 0 rgba(255,255,255,.45)}
+#minesStartBtn:disabled,#minesCollectBtn:disabled,#quizJoinBtn:disabled{opacity:.55}
+.mines-table{font-size:13px;line-height:1.7;color:#6d5961}
+html.dark .mines-grid button{background:linear-gradient(160deg,#3a2430,#25161d);color:#f3e9ec}
+html.dark .mines-table{color:#cdb4bc}
+.quiz-q{font-size:19px;font-weight:800;color:var(--maroon);line-height:1.4;margin:14px 0}
+html.dark .quiz-q{color:#f3e9ec}
+.quiz-opts{display:grid;gap:10px;margin:12px 0}
+.quiz-opts button{text-align:left;background:var(--grey);color:var(--ink);font-size:16px;padding:15px 16px}
+.quiz-opts button.on{background:var(--maroon);color:#fff}
+.quiz-opts button.right{background:linear-gradient(160deg,#35c184,var(--green) 60%,#0f6b43);color:#fff}
+.quiz-opts button.wrong{background:linear-gradient(160deg,#e05260,var(--red) 60%,#8f1d23);color:#fff}
+.quiz-opts button:disabled{opacity:.9}
+html.dark .quiz-opts button{background:#3a2430;color:#f3e9ec}
+html.dark .quiz-opts button.on{background:var(--maroon2);color:#fff}
+.quiz-timer{font-size:34px;font-weight:900;text-align:center;color:var(--maroon)}
+html.dark .quiz-timer{color:#f3e9ec}
+.quiz-vs{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0;font-weight:800}
+body.vip .mines-grid button:not(.safe):not(.bomb),body.vvip .mines-grid button:not(.safe):not(.bomb),
+body.vvvip .mines-grid button:not(.safe):not(.bomb){background:linear-gradient(145deg,rgba(255,255,255,.85),var(--glass))}
 </style>
 </head>
 <body>
@@ -1061,6 +1095,79 @@ html.dark .help-chat-box{background:#1d1117}
     <div class="card game-history">
       <h2>Rock Paper Scissors &mdash; My Last 10 Games</h2>
       <div class="list" id="hist-rps"><div><span class="muted">Loading...</span></div></div>
+    </div>
+  </main>
+
+  <!-- GAME PAGE: Mines -->
+  <main id="page-game-mines" class="hidden">
+    <div class="game-page-head">
+      <button class="back-btn" onclick="closeGame()">&larr; Back</button>
+      <h2>Mines</h2>
+    </div>
+    <div class="game-wallet" data-wallet="mines"><div><div class="gw-lbl">&#128179; My Wallet</div><div><span class="gw-amt wallet-amt">0</span> <span class="gw-unit">T Coins</span></div></div><span class="wallet-delta"></span></div>
+    <div class="card" id="section-mines">
+      <div class="game-hero hero-mines"><div class="gh-ic">&#128163;</div><div class="gh-txt"><div class="gh-name">Mines</div><div class="gh-sub">Open safe tiles. Every safe tile raises your multiplier. Collect any time - bomb takes the entry.</div></div><div class="pay-badge">Fair Multipliers</div></div>
+      <div class="how-box"><div class="how-title">How to Play</div><div class="how-steps"><div class="how-step"><b>1</b>Choose coins and bombs</div><div class="how-step"><b>2</b>Tap tiles to open</div><div class="how-step"><b>3</b>Collect before a bomb</div></div></div>
+      <div class="game-body" data-game="mines">
+        <div class="pick-row" id="minesBombPicks">
+          <button data-bombs="3" class="on">&#128163; 3 Bombs</button>
+          <button data-bombs="5">&#128163; 5 Bombs</button>
+          <button data-bombs="10">&#128163; 10 Bombs</button>
+        </div>
+        <div class="chips" data-chips="minesAmount"></div>
+        <input id="minesAmount" type="number" min="1" value="1" inputmode="numeric">
+        <p class="muted" style="margin:-6px 0 12px">Minimum amount: 1 T Coin &middot; More bombs = bigger multiplier</p>
+        <button class="btn" id="minesStartBtn">START GAME</button>
+        <div class="mines-grid" id="minesGrid"></div>
+        <p class="center" id="minesStatus" style="font-weight:700;margin:8px 0"></p>
+        <button class="btn hidden" id="minesCollectBtn">COLLECT</button>
+        <p class="mines-table" id="minesTable" style="margin-top:12px"></p>
+        <div class="chosen-box" id="chosen-mines"></div>
+        <div class="pick-detail" id="detail-mines"></div>
+      </div>
+      <div class="server-down hidden" data-down="mines"></div>
+    </div>
+    <div class="card game-history">
+      <h2>Mines &mdash; My Last 10 Games</h2>
+      <div class="list" id="hist-mines"><div><span class="muted">Loading...</span></div></div>
+    </div>
+  </main>
+
+  <!-- GAME PAGE: Quiz Duel -->
+  <main id="page-game-quizduel" class="hidden">
+    <div class="game-page-head">
+      <button class="back-btn" onclick="closeGame()">&larr; Back</button>
+      <h2>Quiz Duel</h2>
+    </div>
+    <div class="game-wallet" data-wallet="quizduel"><div><div class="gw-lbl">&#128179; My Wallet</div><div><span class="gw-amt wallet-amt">0</span> <span class="gw-unit">T Coins</span></div></div><span class="wallet-delta"></span></div>
+    <div class="card" id="section-quizduel">
+      <div class="game-hero hero-quizduel"><div class="gh-ic">&#10067;</div><div class="gh-txt"><div class="gh-name">Quiz Duel</div><div class="gh-sub"><strong>Online Game &mdash; Play with another player.</strong> One GK question, 4 answers, 10 seconds.</div></div><div class="pay-badge">Win 2x</div></div>
+      <div class="how-box"><div class="how-title">How to Play</div><div class="how-steps"><div class="how-step"><b>1</b>Choose coins, find a player</div><div class="how-step"><b>2</b>Answer in 10 seconds</div><div class="how-step"><b>3</b>Correct &amp; faster wins both stakes</div></div></div>
+      <div class="detail-row"><div class="detail-box"><div class="db-num">2x</div><div class="db-lbl">Winner Gets</div></div><div class="detail-box"><div class="db-num">10 sec</div><div class="db-lbl">To Answer</div></div><div class="detail-box"><div class="db-num">Online</div><div class="db-lbl">Vs Real Player</div></div></div>
+      <div class="game-body" data-game="quizduel">
+        <div id="quizLobby">
+          <div class="chips" data-chips="quizAmount"></div>
+          <input id="quizAmount" type="number" min="1" value="1" inputmode="numeric">
+          <p class="muted" style="margin:-6px 0 12px">Minimum amount: 1 T Coin &middot; Both players put equal coins. Both wrong = both stakes lost.</p>
+          <button class="btn" id="quizJoinBtn">FIND ONLINE PLAYER</button>
+          <button class="ghost hidden" id="quizCancelBtn" style="width:100%;margin-top:10px">Cancel Search</button>
+        </div>
+        <div id="quizMatch" class="hidden">
+          <div class="quiz-vs"><span id="quizMeName">You</span><span class="rps-vs">VS</span><span id="quizOppName">Player</span></div>
+          <div class="quiz-timer" id="quizTimer">10</div>
+          <p class="quiz-q" id="quizQuestion"></p>
+          <div class="quiz-opts" id="quizOpts"></div>
+          <p class="center muted" id="quizOppStatus"></p>
+        </div>
+        <p class="center" id="quizStatus" style="margin-top:12px;font-weight:700"></p>
+        <div class="chosen-box" id="chosen-quizduel"></div>
+        <div class="pick-detail" id="detail-quizduel"></div>
+      </div>
+      <div class="server-down hidden" data-down="quizduel"></div>
+    </div>
+    <div class="card game-history">
+      <h2>Quiz Duel &mdash; My Last 10 Games</h2>
+      <div class="list" id="hist-quizduel"><div><span class="muted">Loading...</span></div></div>
     </div>
   </main>
 
@@ -1589,6 +1696,10 @@ function renderGameHistories(h){
   $('hist-plinko').innerHTML = gameHistoryRows(plinko, p => 'Pick: Drop');
   const rps = gh.rps || byAt((h.plays||[]).filter(p => p.game === 'rps'));
   $('hist-rps').innerHTML = gameHistoryRows(rps, p => 'Pick: ' + p.pick);
+  const mines = gh.mines || byAt((h.plays||[]).filter(p => p.game === 'mines'));
+  $('hist-mines').innerHTML = gameHistoryRows(mines, p => 'Mines: ' + p.pick);
+  const quizduel = gh.quizduel || byAt((h.plays||[]).filter(p => p.game === 'quizduel'));
+  $('hist-quizduel').innerHTML = gameHistoryRows(quizduel, p => 'Quiz Duel ' + p.pick);
 }
 async function refreshLists(){
   try {
@@ -1603,7 +1714,7 @@ async function refreshLists(){
         (p.settled ? 'Result: '+p.result : 'Waiting for result')+'</span></span>'+
         (p.settled ? '<span class="'+(p.won?'pos':'neg')+'">'+(p.won?'You Win +'+p.payout:'You Lose -'+p.amount)+'</span>' : '<span class="muted">Live</span>')+'</div>'})))
       .concat((h.plays||[]).map(p => ({at:p.at, html:
-        '<div><span>'+({coinflip:'Coin Flip',treasure:'Treasure Box',dice:'Dice Roll',tower:'Tower Building',plinko:'Plinko',rps:'Rock Paper Scissors'}[p.game]||p.game)+' - '+(p.game==='treasure'?'Box ':'')+p.pick+' ('+p.amount+')<br><span class="muted">Result: '+p.result+'</span></span>'+
+        '<div><span>'+({coinflip:'Coin Flip',treasure:'Treasure Box',dice:'Dice Roll',tower:'Tower Building',plinko:'Plinko',rps:'Rock Paper Scissors',mines:'Mines',quizduel:'Quiz Duel'}[p.game]||p.game)+' - '+(p.game==='treasure'?'Box ':'')+p.pick+' ('+p.amount+')<br><span class="muted">Result: '+p.result+'</span></span>'+
         '<span class="'+(p.payout>0?'pos':'neg')+'">'+(p.won?'You Win +'+p.payout:(p.payout>0?'You Got +'+p.payout:'You Lose -'+p.amount))+'</span></div>'})))
       .concat((h.numberBets||[]).map(p => ({at:p.at, html:
         '<div><span>Number Guess Round #'+p.roundId+' - Number '+p.number+' ('+p.amount+')<br><span class="muted">'+
@@ -1695,7 +1806,9 @@ const detailState = {
   treasure:{pick:'Not chosen yet', status:'Tap one box to open it.', cls:''},
   tower:{pick:'Tower', status:'Choose coins and start building.', cls:''},
   plinko:{pick:'Drop', status:'Ready. Tap DROP BALL to play.', cls:''},
-  rps:{pick:'Rock', status:'Ready. Tap PLAY to play.', cls:''}
+  rps:{pick:'Rock', status:'Ready. Tap PLAY to play.', cls:''},
+  mines:{pick:'3 bombs', status:'Choose coins and start.', cls:''},
+  quizduel:{pick:'Online Duel', status:'Find an online player to start.', cls:''}
 };
 const DETAIL_CFG = {
   bigsmall:{input:'betAmount', mult:2},
@@ -1705,7 +1818,9 @@ const DETAIL_CFG = {
   treasure:{input:'treasureAmount', mult:3},
   tower:{input:'towerAmount', mult:10, winLabel:a => 'Up to ' + (a*10) + ' T Coins (10x)'},
   plinko:{input:'plinkoAmount', mult:10, winLabel:a => 'Up to ' + (a*10) + ' T Coins (10x)'},
-  rps:{input:'rpsAmount', mult:2}
+  rps:{input:'rpsAmount', mult:2},
+  mines:{input:'minesAmount', mult:1, winLabel:a => 'grows with every safe tile'},
+  quizduel:{input:'quizAmount', mult:2}
 };
 function renderDetails(){
   Object.keys(DETAIL_CFG).forEach(key => {
@@ -1736,7 +1851,7 @@ function setDetail(key, pick, status, cls){
   detailState[key].cls = cls || '';
   renderDetails();
 }
-['betAmount','coinAmount','diceAmount','numAmount','treasureAmount','towerAmount','plinkoAmount','rpsAmount'].forEach(id =>
+['betAmount','coinAmount','diceAmount','numAmount','treasureAmount','towerAmount','plinkoAmount','rpsAmount','minesAmount','quizAmount'].forEach(id =>
   $(id).addEventListener('input', renderDetails));
 
 /* extra games */
@@ -1748,12 +1863,14 @@ const GAME_INFO = [
   {key:'treasure', name:'Treasure Box', icon:'\uD83D\uDCE6', sub:'3 treasure, 7 bomb', pay:'Win 3x', how:'Open one of 10 boxes. Treasure wins 3x.', target:'page-game-treasure', title:'Treasure Box'},
   {key:'tower', name:'Tower Building', icon:'\uD83C\uDFD7\uFE0F', sub:'Build floors, collect prize', pay:'Up to 10x', how:'Tap to place blocks. Higher tower, bigger prize.', target:'page-game-tower', title:'Tower Building'},
   {key:'plinko', name:'Plinko', icon:'\uD83D\uDD34', sub:'Drop the ball on pegs', pay:'Up to 10x', how:'Ball bounces on pegs into a prize slot.', target:'page-game-plinko', title:'Plinko'},
-  {key:'rps', name:'Rock Paper Scissors', icon:'\u270A', sub:'Rock, Paper or Scissors', pay:'Win 2x', how:'Beat the computer hand. Draw coins come back.', target:'page-game-rps', title:'Rock Paper Scissors'}
+  {key:'rps', name:'Rock Paper Scissors', icon:'\u270A', sub:'Rock, Paper or Scissors', pay:'Win 2x', how:'Beat the computer hand. Draw coins come back.', target:'page-game-rps', title:'Rock Paper Scissors'},
+  {key:'mines', name:'Mines', icon:'\uD83D\uDCA3', sub:'5x5 grid, avoid the bombs', pay:'Fair Multipliers', how:'Open safe tiles, multiplier grows. Collect any time.', target:'page-game-mines', title:'Mines'},
+  {key:'quizduel', name:'Quiz Duel', icon:'\u2753', sub:'Online Game - Play with another player', pay:'Win 2x', how:'One GK question, 10 seconds. Faster correct answer wins.', target:'page-game-quizduel', title:'Quiz Duel'}
 ];
-let gamesOn = {bigsmall:true, coinflip:true, dice:true, numberguess:true, treasure:true, tower:true, plinko:true, rps:true};
+let gamesOn = {bigsmall:true, coinflip:true, dice:true, numberguess:true, treasure:true, tower:true, plinko:true, rps:true, mines:true, quizduel:true};
 let coinPick = 'HEAD', dicePick = 1, numPick = 1, playing = false;
 const MAIN_PAGES = ['home','membership','refer','wallet','history','profile'];
-const GAME_PAGES = ['coinflip','dice','numberguess','treasure','tower','plinko','rps'];
+const GAME_PAGES = ['coinflip','dice','numberguess','treasure','tower','plinko','rps','mines','quizduel'];
 let pageStack = ['home'];
 function currentView(){
   for(const k of GAME_PAGES) if(!$('page-game-'+k).classList.contains('hidden')) return 'game:'+k;
@@ -1790,6 +1907,8 @@ function openGame(key, fromBack){
   syncTopBack();
   refreshMe(); refreshLists(); refreshGames();
   if(key === 'tower' && typeof loadTowerState === 'function') loadTowerState();
+  if(key === 'mines' && typeof loadMinesState === 'function') loadMinesState();
+  if(key === 'quizduel' && typeof loadQuizState === 'function') loadQuizState();
 }
 function closeGame(){ goBack(); refreshLists(); }
 window.openGame = openGame;
@@ -1842,7 +1961,7 @@ function makeChips(inputId){
     box.appendChild(b);
   });
 }
-['coinAmount','diceAmount','numAmount','treasureAmount','towerAmount','plinkoAmount','rpsAmount'].forEach(makeChips);
+['coinAmount','diceAmount','numAmount','treasureAmount','towerAmount','plinkoAmount','rpsAmount','minesAmount','quizAmount'].forEach(makeChips);
 document.querySelectorAll('#coinPicks button').forEach(b => b.onclick = () => {
   coinPick = b.dataset.pick; setDetail('coinflip', coinPick, 'Ready. Tap FLIP to play.');
   document.querySelectorAll('#coinPicks button').forEach(x => x.classList.toggle('on', x === b));
@@ -2431,6 +2550,282 @@ $('shareReferBtn').onclick = async () => {
   const ok = await copyText(link);
   toast(ok ? 'Refer link copied. Send it to your friends.' : 'Copy failed. Long-press the link to copy it.');
 };
+
+/* ===== Mines ===== */
+let minesBombs = 3, minesSess = null, minesBusy = false, minesFinal = null;
+function combJS(n, k){ if(k < 0 || k > n) return 0; k = Math.min(k, n - k);
+  let r = 1; for(let i = 0; i < k; i++) r = r * (n - i) / (i + 1); return r; }
+function minesMultJS(bombs, opened){ return opened <= 0 ? 1 : combJS(25, opened) / combJS(25 - bombs, opened); }
+function renderMinesTable(){
+  const amount = Math.max(1, Math.floor(Number($('minesAmount').value)) || 1);
+  const rows = [];
+  for(let k = 1; k <= Math.min(10, 25 - minesBombs); k++){
+    const m = minesMultJS(minesBombs, k);
+    rows.push(k + ' safe = ' + (Math.round(m * 100) / 100) + 'x (' + Math.floor(amount * m) + ' T Coins)');
+  }
+  $('minesTable').innerHTML = '<strong>Fair multiplier table</strong> (' + minesBombs +
+    ' bombs, ' + amount + ' T Coins):<br>' + rows.join(' &middot; ') +
+    '<br>Multiplier = fair chance formula, same for everyone.';
+}
+function renderMinesGrid(){
+  const grid = $('minesGrid'); grid.innerHTML = '';
+  const opened = minesSess ? minesSess.opened : (minesFinal ? minesFinal.opened : []);
+  const bombs = minesFinal ? minesFinal.bombs : [];
+  for(let i = 0; i < 25; i++){
+    const b = document.createElement('button');
+    if(bombs.includes(i)){ b.className = 'bomb'; b.textContent = '\uD83D\uDCA3'; }
+    else if(opened.includes(i)){ b.className = 'safe'; b.textContent = '\uD83D\uDC8E'; }
+    else b.textContent = '?';
+    b.disabled = !minesSess || minesBusy || opened.includes(i);
+    b.onclick = () => minesReveal(i);
+    grid.appendChild(b);
+  }
+  const collect = $('minesCollectBtn');
+  if(minesSess){
+    collect.classList.remove('hidden');
+    collect.disabled = minesBusy;
+    collect.textContent = minesSess.openedCount
+      ? 'COLLECT ' + minesSess.payoutNow + ' T Coins (' + minesSess.multNow + 'x)'
+      : 'CANCEL - Coins Back';
+    $('minesStartBtn').classList.add('hidden');
+    $('minesStatus').textContent = 'Safe opened: ' + minesSess.openedCount + ' / ' + minesSess.maxSafe +
+      ' \u00B7 Now ' + minesSess.multNow + 'x = ' + minesSess.payoutNow + ' T Coins' +
+      (minesSess.nextMult ? ' \u00B7 Next tile ' + minesSess.nextMult + 'x = ' + minesSess.nextPayout : '');
+    $('minesStatus').style.color = 'var(--maroon)';
+  } else {
+    collect.classList.add('hidden');
+    $('minesStartBtn').classList.remove('hidden');
+  }
+  renderMinesTable();
+}
+async function loadMinesState(){
+  try {
+    const d = await api('/api/mines/state');
+    minesSess = d.active; if(d.active) minesFinal = null;
+    if(typeof d.balance === 'number') setWallet(d.balance);
+    if(minesSess) setDetail('mines', minesSess.bombs + ' bombs',
+      'Game running. Safe opened: ' + minesSess.openedCount + '. Collect ' + minesSess.payoutNow + ' T Coins or open more.');
+    renderMinesGrid();
+  } catch(e){ renderMinesGrid(); }
+}
+document.querySelectorAll('#minesBombPicks button').forEach(b => b.onclick = () => {
+  if(minesSess) return;
+  minesBombs = Number(b.dataset.bombs);
+  document.querySelectorAll('#minesBombPicks button').forEach(x => x.classList.toggle('on', x === b));
+  setDetail('mines', minesBombs + ' bombs', 'Choose coins and start.');
+  renderMinesTable();
+});
+$('minesAmount').addEventListener('input', renderMinesTable);
+$('minesStartBtn').onclick = async () => {
+  if(minesBusy || minesSess) return; minesBusy = true; $('minesStartBtn').disabled = true;
+  try {
+    const amount = Math.floor(Number($('minesAmount').value));
+    if(me && amount >= 1 && amount <= me.balance) setWallet(me.balance - amount);
+    const d = await post('/api/mines/start', {amount, bombs: minesBombs, requestId: newRequestId()});
+    minesSess = d.mines; minesFinal = null;
+    if(typeof d.balance === 'number') setWallet(d.balance);
+    $('minesStatus').textContent = 'Game started. Tap a tile - avoid ' + minesSess.bombs + ' bombs!';
+    setDetail('mines', minesSess.bombs + ' bombs', 'Game running. Open safe tiles or collect.');
+    playSound('click');
+  } catch(e){ toast(e.message); setDetail('mines', minesBombs + ' bombs', 'Not started. ' + e.message, 'pd-lose'); refreshGames(); refreshMe(); }
+  minesBusy = false; $('minesStartBtn').disabled = false; renderMinesGrid();
+};
+async function minesReveal(cell){
+  if(minesBusy || !minesSess) return; minesBusy = true; renderMinesGrid();
+  try {
+    const d = await post('/api/mines/reveal', {sessionId: minesSess.sessionId, cell});
+    if(d.finished) minesFinish(d);
+    else {
+      minesSess = d.mines;
+      if(typeof d.balance === 'number') setWallet(d.balance);
+      playSound('click');
+      setDetail('mines', minesSess.bombs + ' bombs',
+        'Safe! ' + minesSess.openedCount + ' opened, now ' + minesSess.multNow + 'x = ' + minesSess.payoutNow + ' T Coins.');
+    }
+  } catch(e){ toast(e.message); loadMinesState(); }
+  minesBusy = false; renderMinesGrid();
+}
+$('minesCollectBtn').onclick = async () => {
+  if(minesBusy || !minesSess) return; minesBusy = true; renderMinesGrid();
+  try {
+    const d = await post('/api/mines/collect', {sessionId: minesSess.sessionId});
+    minesFinish(d);
+  } catch(e){ toast(e.message); loadMinesState(); }
+  minesBusy = false; renderMinesGrid();
+};
+function minesFinish(d){
+  minesFinal = d; minesSess = null;
+  if(typeof d.balance === 'number') setWallet(d.balance);
+  const msg = d.reason === 'Bomb'
+    ? 'Bomb! You Lose -' + d.amount + ' T Coins'
+    : 'Collected +' + d.payout + ' T Coins (' + d.openedCount + ' safe tiles)';
+  $('minesStatus').textContent = msg;
+  $('minesStatus').style.color = d.payout > d.amount ? 'var(--green)' : d.payout > 0 ? 'var(--maroon)' : 'var(--red)';
+  setDetail('mines', d.bombCount + ' bombs', msg, d.payout > 0 ? 'pd-win' : 'pd-lose');
+  playSound(d.payout > 0 ? 'win' : 'lose');
+  if(d.payout > d.amount) celebrate(d.payout);
+  refreshMe(); refreshLists(); loadNotifications();
+}
+renderMinesGrid();
+
+/* ===== Quiz Duel (online only) ===== */
+let quizPoll = null, quizTick = null, quizMatchData = null, quizSearchStart = 0, quizAnswered = false;
+function quizStopTimers(){
+  if(quizPoll){ clearInterval(quizPoll); quizPoll = null; }
+  if(quizTick){ clearInterval(quizTick); quizTick = null; }
+}
+function quizShowLobby(status, color){
+  quizStopTimers(); quizMatchData = null; quizAnswered = false;
+  $('quizLobby').classList.remove('hidden');
+  $('quizMatch').classList.add('hidden');
+  $('quizJoinBtn').classList.remove('hidden'); $('quizJoinBtn').disabled = false;
+  $('quizJoinBtn').textContent = 'FIND ONLINE PLAYER';
+  $('quizCancelBtn').classList.add('hidden');
+  if(status){ $('quizStatus').textContent = status;
+    $('quizStatus').style.color = color || 'var(--maroon)'; }
+}
+function quizRenderMatch(m){
+  quizMatchData = m;
+  $('quizLobby').classList.add('hidden');
+  $('quizMatch').classList.remove('hidden');
+  $('quizMeName').textContent = 'You (' + m.amount + ' T Coins)';
+  $('quizOppName').textContent = m.opponent.name;
+  $('quizQuestion').textContent = m.question;
+  $('quizOppStatus').textContent = m.status === 'finished' ? ''
+    : (m.opponent.answered ? m.opponent.name + ' has answered.' : 'Waiting for ' + m.opponent.name + ' to answer...');
+  const box = $('quizOpts'); box.innerHTML = '';
+  m.options.forEach((opt, i) => {
+    const b = document.createElement('button');
+    b.textContent = ['A','B','C','D'][i] + '. ' + opt;
+    if(m.status === 'finished'){
+      if(i === m.correctPos) b.className = 'right';
+      else if(i === m.myAnswer) b.className = 'wrong';
+      b.disabled = true;
+    } else {
+      if(i === m.myAnswer) b.className = 'on';
+      b.disabled = m.myAnswer !== null && m.myAnswer !== undefined;
+      b.onclick = () => quizAnswer(i);
+    }
+    box.appendChild(b);
+  });
+  if(quizTick) clearInterval(quizTick);
+  const tick = () => {
+    const left = Math.max(0, Math.ceil((m.endsAt - Date.now()) / 1000));
+    $('quizTimer').textContent = m.status === 'finished' ? 'Done' : left;
+    $('quizTimer').style.color = left <= 3 && m.status !== 'finished' ? 'var(--red)' : '';
+  };
+  tick();
+  if(m.status !== 'finished') quizTick = setInterval(tick, 250);
+  if(m.status === 'finished'){
+    quizStopTimers();
+    const msg = m.won ? 'You Win +' + m.payout + ' T Coins! Correct answer: ' + m.correctAnswer
+      : m.draw ? 'Draw! Your ' + m.amount + ' T Coins came back. Correct answer: ' + m.correctAnswer
+      : (m.reason && m.reason.indexOf('Both wrong') === 0
+          ? 'Both wrong - both stakes lost. Correct answer: ' + m.correctAnswer
+          : 'You Lose -' + m.amount + ' T Coins. Correct answer: ' + m.correctAnswer);
+    $('quizStatus').textContent = msg;
+    $('quizStatus').style.color = m.won ? 'var(--green)' : m.draw ? 'var(--maroon)' : 'var(--red)';
+    setDetail('quizduel', 'vs ' + m.opponent.name, msg, m.won || m.draw ? 'pd-win' : 'pd-lose');
+    const again = document.createElement('button');
+    again.className = 'btn play-again-btn'; again.textContent = 'PLAY AGAIN';
+    again.onclick = () => quizShowLobby('', '');
+    box.appendChild(again);
+  }
+}
+async function quizPollOnce(){
+  try {
+    const d = await api('/api/quiz/state');
+    if(typeof d.balance === 'number') setWallet(d.balance);
+    if(d.state === 'matched' && d.match){
+      quizRenderMatch(d.match);
+      if(d.match.status !== 'finished' && !quizPoll)
+        quizPoll = setInterval(quizPollOnce, 1000);
+      if(d.match.status === 'finished'){ refreshMe(); refreshLists(); loadNotifications(); }
+      return;
+    }
+    if(d.state === 'waiting'){
+      if(Date.now() - quizSearchStart > 15000){
+        const c = await post('/api/quiz/cancel', {});
+        if(c.state === 'matched' && c.match){ quizRenderMatch(c.match);
+          quizPoll = setInterval(quizPollOnce, 1000); return; }
+        quizShowLobby('No player is active right now. Try again later.', 'var(--red)');
+        setDetail('quizduel', 'Online Duel', 'No player is active right now. Try again later.', 'pd-lose');
+      }
+      return;
+    }
+    // idle
+    if(quizMatchData && quizMatchData.status !== 'finished' && d.lastResult){
+      quizRenderMatch(d.lastResult);
+      refreshMe(); refreshLists(); loadNotifications();
+    }
+  } catch(e){}
+}
+async function loadQuizState(){
+  try {
+    const d = await api('/api/quiz/state');
+    if(typeof d.balance === 'number') setWallet(d.balance);
+    if(d.state === 'matched' && d.match){
+      quizRenderMatch(d.match);
+      if(d.match.status !== 'finished' && !quizPoll) quizPoll = setInterval(quizPollOnce, 1000);
+    } else if(d.state === 'waiting'){
+      quizSearchStart = Date.now();
+      $('quizJoinBtn').disabled = true;
+      $('quizJoinBtn').textContent = 'SEARCHING FOR PLAYER...';
+      $('quizCancelBtn').classList.remove('hidden');
+      $('quizStatus').textContent = 'Searching for an online player with ' + d.amount + ' T Coins...';
+      if(!quizPoll) quizPoll = setInterval(quizPollOnce, 1000);
+    }
+  } catch(e){}
+}
+$('quizJoinBtn').onclick = async () => {
+  const amount = Math.floor(Number($('quizAmount').value));
+  $('quizJoinBtn').disabled = true;
+  $('quizJoinBtn').textContent = 'SEARCHING FOR PLAYER...';
+  $('quizStatus').textContent = 'Searching for an online player...';
+  $('quizStatus').style.color = 'var(--maroon)';
+  setDetail('quizduel', 'Online Duel', 'Searching for an online player with ' + amount + ' T Coins...');
+  try {
+    const d = await post('/api/quiz/join', {amount});
+    if(typeof d.balance === 'number') setWallet(d.balance);
+    if(d.state === 'matched' && d.match){
+      quizRenderMatch(d.match);
+      quizPoll = setInterval(quizPollOnce, 1000);
+      playSound('click');
+    } else {
+      quizSearchStart = Date.now();
+      $('quizCancelBtn').classList.remove('hidden');
+      $('quizStatus').textContent = 'Searching for an online player with ' + amount + ' T Coins...';
+      quizPoll = setInterval(quizPollOnce, 1000);
+    }
+  } catch(e){
+    quizShowLobby(e.message, 'var(--red)');
+    setDetail('quizduel', 'Online Duel', 'Not started. ' + e.message, 'pd-lose');
+    refreshGames(); refreshMe();
+  }
+};
+$('quizCancelBtn').onclick = async () => {
+  try { await post('/api/quiz/cancel', {}); } catch(e){}
+  quizShowLobby('Search cancelled.', 'var(--maroon)');
+};
+async function quizAnswer(choice){
+  if(quizAnswered) return; quizAnswered = true;
+  try {
+    const d = await post('/api/quiz/answer', {choice});
+    if(typeof d.balance === 'number') setWallet(d.balance);
+    if(d.match){
+      quizRenderMatch(d.match);
+      if(d.match.status === 'finished'){
+        playSound(d.match.won ? 'win' : 'lose');
+        if(d.match.won) celebrate(d.match.payout);
+        refreshMe(); refreshLists(); loadNotifications();
+      } else {
+        $('quizStatus').textContent = 'Answer locked. Waiting for opponent...';
+        if(!quizPoll) quizPoll = setInterval(quizPollOnce, 1000);
+      }
+    }
+  } catch(e){ toast(e.message); quizAnswered = false; }
+}
+
 
 /* membership */
 document.querySelectorAll('[data-member-request]').forEach(b => b.onclick = async () => {

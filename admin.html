@@ -883,9 +883,11 @@ const GAME_LIST = [
   {key:'treasure', name:'Treasure Box', sub:'10 boxes, 3 treasure 7 bomb, win 3x'},
   {key:'tower', name:'Tower Building', sub:'Place blocks, collect prize, up to 10x'},
   {key:'plinko', name:'Plinko', sub:'Drop ball on pegs, slots up to 10x'},
-  {key:'rps', name:'Rock Paper Scissors', sub:'Beat the computer hand, win 2x, draw coins back'}
+  {key:'rps', name:'Rock Paper Scissors', sub:'Beat the computer hand, win 2x, draw coins back'},
+  {key:'mines', name:'Mines', sub:'5x5 grid, 3/5/10 bombs, fair multipliers, collect any time'},
+  {key:'quizduel', name:'Quiz Duel', sub:'Online only vs real player, GK question, 10 seconds, winner 2x'}
 ];
-let gamesOn = {bigsmall:true, coinflip:true, dice:true, numberguess:true, treasure:true, tower:true, plinko:true, rps:true};
+let gamesOn = {bigsmall:true, coinflip:true, dice:true, numberguess:true, treasure:true, tower:true, plinko:true, rps:true, mines:true, quizduel:true};
 let gameStatsData = {};
 function renderPause(){ /* BIG & SMALL on/off now lives in the Games list below */ }
 function renderGameToggles(){
