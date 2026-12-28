@@ -441,6 +441,40 @@ html.dark #flipBtn,html.dark #rollBtn,html.dark #numBetBtn{
 html.dark #coinPicks button[data-pick="HEAD"]{background:linear-gradient(160deg,#22a06b,var(--green) 55%,#0f6b43);color:#fff}
 html.dark #coinPicks button[data-pick="TAIL"]{background:linear-gradient(160deg,#e4656c,var(--red) 55%,#b02e35);color:#fff}
 html.dark #coinPicks button.on{border-color:#fff;outline:3px solid #f0c9d6}
+
+/* number guess logo: big ? circle, small 1-10 circles around */
+.ng-logo{width:100%;height:100%;display:block}
+.ng-logo .ng-core{fill:var(--maroon);stroke:#fff;stroke-width:2.5}
+.ng-logo .ng-q{fill:#fff;font-size:26px;font-weight:800;text-anchor:middle}
+.ng-logo .ng-dot{fill:#fff;stroke:var(--maroon2);stroke-width:1.6}
+.ng-logo .ng-num{fill:var(--maroon);font-size:9.5px;font-weight:800;text-anchor:middle}
+.game-card.gc-numberguess .gc-ic{width:64px;height:64px;background:var(--sand);padding:3px}
+.hero-numberguess .gh-ic.ng-ic{background:rgba(255,255,255,.92);border-color:rgba(255,255,255,.7);padding:3px}
+html.dark .ng-logo .ng-dot{fill:#3a2430;stroke:#c98aa0}
+html.dark .ng-logo .ng-num{fill:#f3e9ec}
+body.vip .ng-logo .ng-core{fill:#b8860b}body.vip .ng-logo .ng-num{fill:#8a6d00}body.vip .ng-logo .ng-dot{stroke:#e3b505}
+body.vvip .ng-logo .ng-core{fill:#0284c7}body.vvip .ng-logo .ng-num{fill:#0369a1}body.vvip .ng-logo .ng-dot{stroke:#38bdf8}
+/* floating help ball: drag anywhere, tap opens support chat */
+#helpBall{position:fixed;right:16px;bottom:104px;width:56px;height:56px;border-radius:50%;
+  background:radial-gradient(circle at 32% 28%,#a86a80,var(--maroon) 62%,#3c1223);color:#fff;
+  font-size:25px;line-height:1;display:none;align-items:center;justify-content:center;
+  box-shadow:0 8px 22px rgba(82,28,50,.45),inset 0 2px 4px rgba(255,255,255,.45),inset 0 -6px 10px rgba(0,0,0,.25);
+  z-index:30;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;padding:0}
+#helpBall.show{display:flex}
+#helpBall:active{cursor:grabbing}
+#helpBall .hb-lbl{position:absolute;bottom:-15px;left:50%;transform:translateX(-50%);font-size:10px;
+  font-weight:800;letter-spacing:.6px;color:var(--maroon);text-shadow:0 1px 0 rgba(255,255,255,.8)}
+html.dark #helpBall .hb-lbl{color:#f0c9d6;text-shadow:none}
+body.vip #helpBall{background:radial-gradient(circle at 32% 28%,#fff3b0,#e3b505 55%,#8a6d00);color:#2e2200;
+  border:1px solid rgba(255,255,255,.8);box-shadow:0 8px 22px var(--glass-shadow),inset 0 2px 4px rgba(255,255,255,.9)}
+body.vvip #helpBall{background:radial-gradient(circle at 32% 28%,#e0f7ff,#38bdf8 55%,#0369a1);
+  border:1px solid rgba(255,255,255,.8);box-shadow:0 8px 22px var(--glass-shadow),inset 0 2px 4px rgba(255,255,255,.9)}
+body.vip #helpBall .hb-lbl{color:#8a6d00}body.vvip #helpBall .hb-lbl{color:#0369a1}
+@media (prefers-reduced-motion:no-preference){
+  #helpBall.show{animation:helpBob 2.6s ease-in-out infinite}
+  #helpBall.dragging{animation:none}
+  @keyframes helpBob{0%,100%{margin-bottom:0}50%{margin-bottom:5px}}
+}
 </style>
 </head>
 <body>
@@ -608,7 +642,7 @@ html.dark #coinPicks button.on{border-color:#fff;outline:3px solid #f0c9d6}
 
     <div class="game-wallet" data-wallet="numberguess"><div><div class="gw-lbl">&#128179; My Wallet</div><div><span class="gw-amt wallet-amt">0</span> <span class="gw-unit">T Coins</span></div></div><span class="wallet-delta"></span></div>
     <div class="card" id="section-numberguess">
-      <div class="game-hero hero-numberguess"><div class="gh-ic">1-10</div><div class="gh-txt"><div class="gh-name">Number Guess</div><div class="gh-sub">One number from 1 to 10 every round. Exact number wins big.</div></div><div class="pay-badge">Win 10x</div></div><div class="how-box"><div class="how-title">How to Play</div><div class="how-steps"><div class="how-step"><b>1</b>Pick a number 1-10</div><div class="how-step"><b>2</b>Choose coins</div><div class="how-step"><b>3</b>Result in 2 minutes</div></div></div><div class="detail-row"><div class="detail-box"><div class="db-num">10x</div><div class="db-lbl">Win Pays</div></div><div class="detail-box"><div class="db-num">1 in 10</div><div class="db-lbl">Chance</div></div><div class="detail-box"><div class="db-num">1 Coin</div><div class="db-lbl">Minimum</div></div></div>
+      <div class="game-hero hero-numberguess"><div class="gh-ic ng-ic"><svg class="ng-logo" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50.0" cy="13.0" r="10.5" class="ng-dot"/><text x="50.0" y="16.2" class="ng-num">1</text><circle cx="71.7" cy="20.1" r="10.5" class="ng-dot"/><text x="71.7" y="23.3" class="ng-num">2</text><circle cx="85.2" cy="38.6" r="10.5" class="ng-dot"/><text x="85.2" y="41.8" class="ng-num">3</text><circle cx="85.2" cy="61.4" r="10.5" class="ng-dot"/><text x="85.2" y="64.6" class="ng-num">4</text><circle cx="71.7" cy="79.9" r="10.5" class="ng-dot"/><text x="71.7" y="83.1" class="ng-num">5</text><circle cx="50.0" cy="87.0" r="10.5" class="ng-dot"/><text x="50.0" y="90.2" class="ng-num">6</text><circle cx="28.3" cy="79.9" r="10.5" class="ng-dot"/><text x="28.3" y="83.1" class="ng-num">7</text><circle cx="14.8" cy="61.4" r="10.5" class="ng-dot"/><text x="14.8" y="64.6" class="ng-num">8</text><circle cx="14.8" cy="38.6" r="10.5" class="ng-dot"/><text x="14.8" y="41.8" class="ng-num">9</text><circle cx="28.3" cy="20.1" r="10.5" class="ng-dot"/><text x="28.3" y="23.3" class="ng-num">10</text><circle cx="50" cy="50" r="21" class="ng-core"/><text x="50" y="59" class="ng-q">?</text></svg></div><div class="gh-txt"><div class="gh-name">Number Guess</div><div class="gh-sub">One number from 1 to 10 every round. Exact number wins big.</div></div><div class="pay-badge">Win 10x</div></div><div class="how-box"><div class="how-title">How to Play</div><div class="how-steps"><div class="how-step"><b>1</b>Pick a number 1-10</div><div class="how-step"><b>2</b>Choose coins</div><div class="how-step"><b>3</b>Result in 2 minutes</div></div></div><div class="detail-row"><div class="detail-box"><div class="db-num">10x</div><div class="db-lbl">Win Pays</div></div><div class="detail-box"><div class="db-num">1 in 10</div><div class="db-lbl">Chance</div></div><div class="detail-box"><div class="db-num">1 Coin</div><div class="db-lbl">Minimum</div></div></div>
       <div class="game-body" data-game="numberguess">
         <div class="row" style="align-items:center">
           <div><div class="muted">Round</div><strong id="numRoundId">-</strong></div>
@@ -758,6 +792,7 @@ html.dark #coinPicks button.on{border-color:#fff;outline:3px solid #f0c9d6}
     <button data-page="history"><span class="ic">&#128220;</span>History</button>
     <button data-page="profile"><span class="ic">&#128100;</span>Profile</button>
   </nav>
+  <button id="helpBall" aria-label="Help - open support chat">&#128172;<span class="hb-lbl">HELP</span></button>
 </div>
 
 <!-- ADD COIN SHEET -->
@@ -849,6 +884,7 @@ $('changePassBtn').onclick = async () => {
 
 function showApp(){
   $('authView').classList.add('hidden'); $('appView').classList.remove('hidden');
+  $('helpBall').classList.add('show'); placeHelpBall();
   renderMe(); refreshGame(); refreshGames(); refreshLists(); loadAnnouncement(); loadRefer(); loadNotifications(); showBroadcasts();
 }
 let lastBalance = null, walletDeltaTimer = null;
@@ -1161,7 +1197,7 @@ const GAME_INFO = [
   {key:'bigsmall', name:'BIG & SMALL', icon:'\u25B2\u25BC', sub:'Win 2x', target:'page-home'},
   {key:'coinflip', name:'Coin Flip', icon:'\uD83E\uDE99', sub:'HEAD / TAIL', pay:'Win 2x', how:'Pick a side, flip the coin, instant result.', target:'page-game-coinflip'},
   {key:'dice', name:'Dice Roll', icon:'\uD83C\uDFB2', sub:'Number 1, 2 or 3', pay:'Win 3x', how:'Pick your number and roll the dice.', target:'page-game-dice'},
-  {key:'numberguess', name:'1-10', sub:'Exact number wins', pay:'Win 10x', how:'Guess the round number from 1 to 10.', target:'page-game-numberguess', title:'Number Guess'}
+  {key:'numberguess', name:'Number Guess', icon:'<svg class="ng-logo" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50.0" cy="13.0" r="10.5" class="ng-dot"/><text x="50.0" y="16.2" class="ng-num">1</text><circle cx="71.7" cy="20.1" r="10.5" class="ng-dot"/><text x="71.7" y="23.3" class="ng-num">2</text><circle cx="85.2" cy="38.6" r="10.5" class="ng-dot"/><text x="85.2" y="41.8" class="ng-num">3</text><circle cx="85.2" cy="61.4" r="10.5" class="ng-dot"/><text x="85.2" y="64.6" class="ng-num">4</text><circle cx="71.7" cy="79.9" r="10.5" class="ng-dot"/><text x="71.7" y="83.1" class="ng-num">5</text><circle cx="50.0" cy="87.0" r="10.5" class="ng-dot"/><text x="50.0" y="90.2" class="ng-num">6</text><circle cx="28.3" cy="79.9" r="10.5" class="ng-dot"/><text x="28.3" y="83.1" class="ng-num">7</text><circle cx="14.8" cy="61.4" r="10.5" class="ng-dot"/><text x="14.8" y="64.6" class="ng-num">8</text><circle cx="14.8" cy="38.6" r="10.5" class="ng-dot"/><text x="14.8" y="41.8" class="ng-num">9</text><circle cx="28.3" cy="20.1" r="10.5" class="ng-dot"/><text x="28.3" y="23.3" class="ng-num">10</text><circle cx="50" cy="50" r="21" class="ng-core"/><text x="50" y="59" class="ng-q">?</text></svg>', sub:'Exact number wins', pay:'Win 10x', how:'Guess the round number from 1 to 10.', target:'page-game-numberguess', title:'Number Guess'}
 ];
 let gamesOn = {bigsmall:true, coinflip:true, dice:true, numberguess:true};
 let coinPick = 'HEAD', dicePick = 1, numPick = 1, playing = false;
@@ -1606,6 +1642,52 @@ $('broadcastClose').onclick = () => {
   broadcastIndex++;
   renderBroadcast();
 };
+
+/* floating help ball: drag to move anywhere, tap opens support chat */
+function placeHelpBall(){
+  const b = $('helpBall'); if(!b) return;
+  try {
+    const pos = JSON.parse(localStorage.getItem('tcoin_help_pos') || 'null');
+    if(pos && typeof pos.x === 'number' && typeof pos.y === 'number'){
+      b.style.left = Math.max(4, Math.min(pos.x, innerWidth - 64)) + 'px';
+      b.style.top = Math.max(4, Math.min(pos.y, innerHeight - 84)) + 'px';
+      b.style.right = 'auto'; b.style.bottom = 'auto';
+    }
+  } catch(e){}
+}
+(function(){
+  const b = $('helpBall'); if(!b) return;
+  let sx=0, sy=0, ox=0, oy=0, moved=false, dragging=false;
+  b.addEventListener('pointerdown', e => {
+    dragging = true; moved = false;
+    const r = b.getBoundingClientRect();
+    sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top;
+    b.classList.add('dragging');
+    try { b.setPointerCapture(e.pointerId); } catch(err){}
+  });
+  b.addEventListener('pointermove', e => {
+    if(!dragging) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if(Math.abs(dx) + Math.abs(dy) > 8) moved = true;
+    if(!moved) return;
+    b.style.left = Math.max(4, Math.min(ox + dx, innerWidth - 64)) + 'px';
+    b.style.top = Math.max(4, Math.min(oy + dy, innerHeight - 84)) + 'px';
+    b.style.right = 'auto'; b.style.bottom = 'auto';
+  });
+  const end = () => {
+    if(!dragging) return;
+    dragging = false; b.classList.remove('dragging');
+    if(moved){
+      const r = b.getBoundingClientRect();
+      try { localStorage.setItem('tcoin_help_pos', JSON.stringify({x:r.left, y:r.top})); } catch(e){}
+    } else {
+      openChat('');
+    }
+  };
+  b.addEventListener('pointerup', end);
+  b.addEventListener('pointercancel', () => { dragging=false; b.classList.remove('dragging'); });
+  addEventListener('resize', placeHelpBall);
+})();
 
 /* boot */
 (async () => {
