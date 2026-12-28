@@ -36,17 +36,18 @@ function normalizeDb() {
   if (!db || typeof db !== 'object') {
     db = { secret: crypto.randomBytes(32).toString('hex'), nextUser: 1001,
       users: [], transactions: [], requests: [], messages: [],
-      predictions: [], sessions: {}, adminSessions: {}, announcement: '', announcementPhoto: '',
+      predictions: [], sessions: {}, adminSessions: {}, announcement: '', announcementPhoto: '', instagramUrl: '',
       membershipRequests: [], adminLog: [], gamePaused: false };
   }
-  for (const k of ['users','transactions','requests','messages','predictions','membershipRequests','plays','numberBets','notifications','broadcasts','referSpinLog']) db[k] = db[k] || [];
+  for (const k of ['users','transactions','requests','messages','predictions','membershipRequests','plays','numberBets','notifications','broadcasts','referSpinLog','scratchLog','helpRequests']) db[k] = db[k] || [];
   if (!db.gameEnabled || typeof db.gameEnabled !== 'object') db.gameEnabled = {};
-  for (const g of ['bigsmall','coinflip','dice','numberguess','treasure','tower','plinko'])
+  for (const g of ['bigsmall','coinflip','dice','numberguess','treasure','tower','plinko','rps'])
     if (typeof db.gameEnabled[g] !== 'boolean') db.gameEnabled[g] = true;
   db.towerSessions = Array.isArray(db.towerSessions) ? db.towerSessions : [];
   db.sessions = db.sessions || {}; db.adminSessions = db.adminSessions || {};
   if (typeof db.announcement !== 'string') db.announcement = '';
   if (typeof db.announcementPhoto !== 'string') db.announcementPhoto = '';
+  db.instagramUrl = normalizeInstagramUrl(db.instagramUrl) || ''; // purana/galat link ho to gola chhupa rahe
   db.adminLog = db.adminLog || [];
   if (typeof db.gamePaused !== 'boolean') db.gamePaused = false;
   if (db.gamePaused) { db.gameEnabled.bigsmall = false; db.gamePaused = false; } // legacy pause -> BIG/SMALL off
@@ -219,10 +220,16 @@ function notify(userId, title, text, type) {
     text: String(text || '').slice(0, 300), type: type || 'info', read: false, at: now() });
   if (db.notifications.length > 5000) db.notifications = db.notifications.slice(0, 5000);
 }
+/* Bell notifications only for: Add Coin (admin credit / request approved),
+   membership daily claim, and admin bonus to all. Game wins/losses, streak
+   and play bonuses, welcome and scratch coins stay in history + the on-screen
+   wallet popup only - no bell notification. Refer/membership/admin/broadcast
+   events send their own notify() calls. */
+const BELL_CREDIT_TYPES = { ADMIN_CREDIT: 1, ADD_COIN_REQUEST: 1, MEMBERSHIP_CLAIM: 1, ALL_BONUS: 1 };
 function credit(user, amount, type, description, silent) {
   user.balance += amount;
   const tx = addTx(user, amount, type, description);
-  if (amount > 0 && !silent) notify(user.id, 'T Coins Added',
+  if (amount > 0 && !silent && BELL_CREDIT_TYPES[type]) notify(user.id, 'T Coins Added',
     '+' + amount + ' T Coins - ' + description, 'coins');
   return tx;
 }
@@ -239,6 +246,25 @@ function sendCsv(res, filename, rows) {
   res.writeHead(200, { 'Content-Type': 'text/csv',
     'Content-Disposition': 'attachment; filename="' + filename + '"' });
   res.end(body);
+}
+
+/* ---------- Instagram link (admin set karta hai, user gole par click karta hai) ---------- */
+// Sirf asli instagram.com link accept hota hai. Khali = '' (gola chhupa), galat = null.
+function normalizeInstagramUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (s.length > 300 || /\s/.test(s)) return null;
+  let candidate = s;
+  if (!/^https?:\/\//i.test(candidate)) candidate = 'https://' + candidate;
+  let u;
+  try { u = new URL(candidate); } catch (e) { return null; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+  const host = u.hostname.toLowerCase();
+  if (host !== 'instagram.com' && host !== 'www.instagram.com' && host !== 'm.instagram.com') return null;
+  if (u.username || u.password) return null;
+  // channel/profile ka path zaroor ho, sirf instagram.com nahi
+  if (!/^\/[A-Za-z0-9._\-]+(\/[A-Za-z0-9._\-]+)*\/?$/.test(u.pathname)) return null;
+  return 'https://www.instagram.com' + u.pathname + (u.search || '');
 }
 
 /* ---------- photos (announcement + chat) ---------- */
@@ -334,12 +360,12 @@ function settle() {
    Number Guess: pick 1-10, round result fixed before bets by HMAC with the
    server secret (same commitment pattern as BIG/SMALL), exact number pays
    10x total. No house edge, no admin result control or preview. */
-const GAME_NAMES = { bigsmall: 'BIG & SMALL', coinflip: 'Coin Flip', dice: 'Dice Roll', numberguess: 'Number Guess', treasure: 'Treasure Box', tower: 'Tower Building', plinko: 'Plinko' };
+const GAME_NAMES = { bigsmall: 'BIG & SMALL', coinflip: 'Coin Flip', dice: 'Dice Roll', numberguess: 'Number Guess', treasure: 'Treasure Box', tower: 'Tower Building', plinko: 'Plinko', rps: 'Rock Paper Scissors' };
 function gameOn(g) { return !!(db.gameEnabled && db.gameEnabled[g]); }
 function gamesStatus() {
   return { bigsmall: gameOn('bigsmall'), coinflip: gameOn('coinflip'),
     dice: gameOn('dice'), numberguess: gameOn('numberguess'), treasure: gameOn('treasure'),
-    tower: gameOn('tower'), plinko: gameOn('plinko') };
+    tower: gameOn('tower'), plinko: gameOn('plinko'), rps: gameOn('rps') };
 }
 function numberRoundInfo(at) {
   const t = at || now();
@@ -394,13 +420,14 @@ function gameStats() {
     dc = db.plays.filter(x => x.game === 'dice'), ng = db.numberBets,
     tb = db.plays.filter(x => x.game === 'treasure'),
     tw = db.plays.filter(x => x.game === 'tower'),
-    pl = db.plays.filter(x => x.game === 'plinko');
+    pl = db.plays.filter(x => x.game === 'plinko'),
+    rp = db.plays.filter(x => x.game === 'rps');
   const mk = arr => ({ plays: arr.length,
     today: arr.filter(x => istDate(x.at) === today).length,
     entered: sum(arr, x => x.amount),
     paidOut: sum(arr.filter(x => x.settled !== false), x => x.payout || 0) });
   return { bigsmall: Object.assign(mk(bs), { rounds: new Set(bs.map(x => x.roundId)).size }),
-    coinflip: mk(cf), dice: mk(dc), treasure: mk(tb), tower: mk(tw), plinko: mk(pl),
+    coinflip: mk(cf), dice: mk(dc), treasure: mk(tb), tower: mk(tw), plinko: mk(pl), rps: mk(rp),
     numberguess: Object.assign(mk(ng), { rounds: new Set(ng.map(x => x.roundId)).size }) };
 }
 
@@ -613,6 +640,7 @@ async function api(req, res, url) {
   const p = url.pathname;
   const body = req.method === 'POST' ? await readBody(req) : {};
   const user = currentUser(req);
+  if (user && istDate(user.lastActiveAt || 0) !== istDate()) { user.lastActiveAt = now(); saveDb(); }
   const needUser = () => { if (!user) { sendJson(res, 401, { error: 'Please log in first.' }); return true; }
     if (user.status === 'SUSPENDED') { sendJson(res, 403, { error: 'Your account is suspended.' }); return true; } return false; };
   const needAdmin = () => { if (!isAdmin(req)) { sendJson(res, 401, { error: 'Admin login required.' }); return true; } return false; };
@@ -669,6 +697,51 @@ async function api(req, res, url) {
     return sendJson(res, 200, { user: publicUser(u) },
       { 'Set-Cookie': 'tcoin_session=' + token + '; HttpOnly; Path=/; Max-Age=2592000; SameSite=Lax' });
   }
+
+  /* Forgot password: user cannot log in, so this help request needs no
+     session. It goes to the admin inbox; admin sets a new password from the
+     user detail and replies here. A random token lets the same browser read
+     the admin reply without logging in. */
+  if (p === '/api/forgot-password' && req.method === 'POST') {
+    const contactRaw = String(body.contact || '').trim().slice(0, 120);
+    const message = String(body.message || '').trim().slice(0, 500);
+    if (!contactRaw) return sendJson(res, 400, { error: 'Enter your mobile number or email.' });
+    const contact = normalizeContact(contactRaw);
+    const u = db.users.find(x =>
+      (contact && x.contact && x.contact === contact.value) ||
+      (x.displayName && x.displayName.toLowerCase() === contactRaw.toLowerCase()) ||
+      x.username.toLowerCase() === contactRaw.toLowerCase());
+    const token = crypto.randomBytes(18).toString('hex');
+    const hr = { id: uid('HELP'), token, userId: u ? u.id : null,
+      contact: contact ? contact.value : contactRaw,
+      username: u ? displayName(u) : '',
+      messages: [{ from: 'user', text: message || 'I forgot my password. Please help me set a new password.', at: now() }],
+      status: 'OPEN', readByAdmin: false, at: now(), updatedAt: now() };
+    db.helpRequests = db.helpRequests || [];
+    db.helpRequests.unshift(hr);
+    if (db.helpRequests.length > 500) db.helpRequests = db.helpRequests.slice(0, 500);
+    saveDb();
+    // same reply whether the account exists or not (no account probing)
+    return sendJson(res, 200, { ok: true, token, requestId: hr.id,
+      message: 'Request sent to admin. Keep this page open - admin reply will show here.' });
+  }
+  if (p === '/api/forgot-password/status' && req.method === 'POST') {
+    const hr = (db.helpRequests || []).find(x => x.token && x.token === String(body.token || ''));
+    if (!hr) return sendJson(res, 404, { error: 'Request not found.' });
+    return sendJson(res, 200, { ok: true, status: hr.status, messages: hr.messages });
+  }
+  if (p === '/api/forgot-password/message' && req.method === 'POST') {
+    const hr = (db.helpRequests || []).find(x => x.token && x.token === String(body.token || ''));
+    if (!hr) return sendJson(res, 404, { error: 'Request not found.' });
+    const text = String(body.text || '').trim().slice(0, 500);
+    if (!text) return sendJson(res, 400, { error: 'Write a message first.' });
+    hr.messages.push({ from: 'user', text, at: now() });
+    hr.readByAdmin = false; hr.updatedAt = now();
+    if (hr.status === 'DONE') hr.status = 'OPEN';
+    saveDb();
+    return sendJson(res, 200, { ok: true, status: hr.status, messages: hr.messages });
+  }
+
   if (p === '/api/logout' && req.method === 'POST') {
     const t = parseCookies(req).tcoin_session; if (t) delete db.sessions[t]; saveDb();
     return sendJson(res, 200, { ok: true }, { 'Set-Cookie': 'tcoin_session=; HttpOnly; Path=/; Max-Age=0' });
@@ -711,6 +784,28 @@ async function api(req, res, url) {
     saveDb();
     const list = db.notifications.filter(n => n.userId === user.id).slice(0, 100);
     return sendJson(res, 200, { ok: true, notifications: list, unread: list.filter(n => !n.read).length });
+  }
+  /* Daily scratch card: first 10 users each IST day win 1 T Coin,
+     everyone else gets Better Luck Next Time. One scratch per user per day. */
+  if (p === '/api/scratch') {
+    if (needUser()) return;
+    const today = istDate();
+    const mine = (db.scratchLog || []).find(x => x.userId === user.id && x.date === today);
+    const winners = (db.scratchLog || []).filter(x => x.date === today && x.won).length;
+    if (req.method === 'POST') {
+      if (mine) return sendJson(res, 400, { error: 'You already scratched today. Come back tomorrow.' });
+      const won = winners < 10;
+      db.scratchLog = db.scratchLog || [];
+      db.scratchLog.unshift({ id: uid('SC'), userId: user.id, date: today, won, at: now() });
+      const cutoff = istDate(now() - 31 * 86400000);
+      db.scratchLog = db.scratchLog.filter(x => x.date >= cutoff);
+      if (won) credit(user, 1, 'SCRATCH_CARD', 'Daily scratch card - 1 T Coin won', true);
+      saveDb();
+      return sendJson(res, 200, { ok: true, won, amount: won ? 1 : 0, balance: user.balance,
+        winnersToday: winners + (won ? 1 : 0), remaining: Math.max(0, 10 - winners - (won ? 1 : 0)), limit: 10 });
+    }
+    return sendJson(res, 200, { scratchedToday: !!mine, wonToday: mine ? !!mine.won : null,
+      winnersToday: winners, remaining: Math.max(0, 10 - winners), limit: 10 });
   }
   if (p === '/api/broadcasts') {
     if (needUser()) return;
@@ -885,6 +980,47 @@ async function api(req, res, url) {
     return sendJson(res, 200, { ok: true, game: 'plinko', path, slot, mult,
       amount, won, payout, balance: user.balance });
   }
+
+  if (p === '/api/play/rps' && req.method === 'POST') {
+    if (needUser()) return;
+    if (!gameOn('rps')) return sendJson(res, 400, { error: 'Server Down \u2014 Play Next Game' });
+    const pick = ['ROCK','PAPER','SCISSORS'].includes(body.pick) ? body.pick : null;
+    const amount = Math.floor(Number(body.amount));
+    if (!pick) return sendJson(res, 400, { error: 'Choose Rock, Paper or Scissors.' });
+    if (!amount || amount < 1) return sendJson(res, 400, { error: 'Minimum amount is 1 T Coin.' });
+    const requestId = String(body.requestId || '').slice(0, 64);
+    if (requestId) {
+      const dup = db.plays.find(x => x.userId === user.id && x.requestId === requestId);
+      if (dup) return sendJson(res, 200, { ok: true, duplicate: true, game: 'rps',
+        pick: dup.pick, result: dup.result, amount: dup.amount, won: dup.won,
+        draw: !!dup.draw, payout: dup.payout, balance: user.balance });
+    }
+    if (amount > user.balance) return sendJson(res, 400, { error: 'Not enough T Coins in your wallet.' });
+    const hands = ['ROCK','PAPER','SCISSORS'];
+    const result = hands[crypto.randomInt(3)];
+    const beats = { ROCK: 'SCISSORS', PAPER: 'ROCK', SCISSORS: 'PAPER' };
+    const draw = pick === result;
+    const won = !draw && beats[pick] === result;
+    const payout = won ? amount * 2 : draw ? amount : 0;
+    user.balance -= amount;
+    addTx(user, -amount, 'GAME_BET', 'Rock Paper Scissors - ' + pick);
+    db.plays.unshift({ id: uid('G'), userId: user.id, game: 'rps', pick, result,
+      amount, won, draw, payout, settled: true, requestId, at: now() });
+    pruneGameRecords();
+    user.totalRounds = (user.totalRounds || 0) + 1;
+    user.xp = (user.xp || 0) + 10;
+    if (won) {
+      user.totalWins = (user.totalWins || 0) + 1; user.xp += 15;
+      credit(user, payout, 'GAME_WIN', 'Rock Paper Scissors - ' + pick + ' beat ' + result);
+    } else if (draw) {
+      credit(user, payout, 'GAME_DRAW', 'Rock Paper Scissors - draw, coins returned', true);
+    } else {
+      addTx(user, 0, 'GAME_LOSE', 'Rock Paper Scissors - ' + result + ' beat ' + pick);
+    }
+    markPlayed(user);
+    saveDb();
+    return sendJson(res, 200, { ok: true, game: 'rps', pick, result, amount, won, draw, payout, balance: user.balance });
+  }
   if (p === '/api/tower/state') {
     if (needUser()) return;
     const sess = db.towerSessions.find(x => x.userId === user.id);
@@ -979,7 +1115,8 @@ async function api(req, res, url) {
       numberguess: byAt(db.numberBets.filter(x => x.userId === user.id)).slice(0, 10).map(numberRow),
       treasure: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'treasure')).slice(0, 10).map(playRow),
       tower: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'tower')).slice(0, 10).map(playRow),
-      plinko: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'plinko')).slice(0, 10).map(playRow)
+      plinko: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'plinko')).slice(0, 10).map(playRow),
+      rps: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'rps')).slice(0, 10).map(playRow)
     };
     return sendJson(res, 200, { gameHistory,
       predictions: db.predictions.filter(x => x.userId === user.id).slice(0, 50)
@@ -1005,7 +1142,11 @@ async function api(req, res, url) {
     return sendJson(res, 200, { ok: true, balance: user.balance });
   }
   if (p === '/api/announcement') {
-    return sendJson(res, 200, { message: db.announcement || '', photo: db.announcementPhoto || '' });
+    return sendJson(res, 200, { message: db.announcement || '', photo: db.announcementPhoto || '',
+      instagramUrl: db.instagramUrl || '' });
+  }
+  if (p === '/api/instagram') {
+    return sendJson(res, 200, { instagramUrl: db.instagramUrl || '' });
   }
   if (p === '/api/membership') {
     if (needUser()) return;
@@ -1142,6 +1283,21 @@ async function api(req, res, url) {
   }
   if (p.startsWith('/api/admin/')) {
     if (needAdmin()) return;
+    if (p === '/api/admin/bonus-all' && req.method === 'POST') {
+      const amount = Math.floor(Number(body.amount));
+      if (!amount || amount < 1 || amount > 100000)
+        return sendJson(res, 400, { error: 'Enter a bonus amount (1 to 100000).' });
+      const reason = String(body.reason || 'Bonus from admin').trim().slice(0, 200) || 'Bonus from admin';
+      let count = 0;
+      for (const u of db.users) {
+        credit(u, amount, 'ALL_BONUS', reason, true);
+        notify(u.id, 'Bonus from Admin', '+' + amount + ' T Coins - ' + reason, 'bonus');
+        count++;
+      }
+      logAdmin('BONUS_ALL', amount + ' T Coins to ' + count + ' users - ' + reason);
+      saveDb();
+      return sendJson(res, 200, { ok: true, amount, count, total: amount * count });
+    }
     if (p === '/api/admin/notify-user' && req.method === 'POST') {
       const u = db.users.find(x => x.id === body.userId);
       if (!u) return sendJson(res, 404, { error: 'User not found.' });
@@ -1152,6 +1308,65 @@ async function api(req, res, url) {
       logAdmin('NOTIFY_USER', displayName(u) + ' (' + u.id + '): ' + title);
       saveDb();
       return sendJson(res, 200, { ok: true });
+    }
+
+    if (p === '/api/admin/set-password' && req.method === 'POST') {
+      const u = db.users.find(x => x.id === body.userId);
+      if (!u) return sendJson(res, 404, { error: 'User not found.' });
+      const pw = String(body.password || '');
+      if (pw.length < 6) return sendJson(res, 400, { error: 'New password must be at least 6 characters.' });
+      u.password = hashPassword(pw);
+      // log the user out everywhere so only the new password works
+      for (const t of Object.keys(db.sessions)) if (db.sessions[t] === u.id) delete db.sessions[t];
+      notify(u.id, 'Password Changed', 'Admin has set a new password for your account.', 'admin');
+      logAdmin('SET_PASSWORD', displayName(u) + ' (' + u.id + ') - new password set by admin');
+      saveDb();
+      return sendJson(res, 200, { ok: true });
+    }
+    if (p === '/api/admin/delete-user' && req.method === 'POST') {
+      const u = db.users.find(x => x.id === body.userId);
+      if (!u) return sendJson(res, 404, { error: 'User not found.' });
+      const label = displayName(u) + ' (' + u.id + ', ' + (u.contact || '') + ')';
+      db.users = db.users.filter(x => x.id !== u.id);
+      db.transactions = db.transactions.filter(x => x.userId !== u.id);
+      db.predictions = db.predictions.filter(x => x.userId !== u.id);
+      db.numberBets = (db.numberBets || []).filter(x => x.userId !== u.id);
+      db.plays = (db.plays || []).filter(x => x.userId !== u.id);
+      db.towerSessions = (db.towerSessions || []).filter(x => x.userId !== u.id);
+      db.messages = db.messages.filter(x => x.userId !== u.id);
+      db.notifications = (db.notifications || []).filter(x => x.userId !== u.id);
+      db.requests = db.requests.filter(x => x.userId !== u.id);
+      db.membershipRequests = db.membershipRequests.filter(x => x.userId !== u.id);
+      db.scratchLog = (db.scratchLog || []).filter(x => x.userId !== u.id);
+      db.referSpinLog = (db.referSpinLog || []).filter(x => x.userId !== u.id);
+      for (const t of Object.keys(db.sessions)) if (db.sessions[t] === u.id) delete db.sessions[t];
+      // people this user referred keep their accounts; refer link just ends
+      for (const x of db.users) if (x.referredBy === u.id) x.referredBy = null;
+      logAdmin('DELETE_USER', label + ' deleted by admin');
+      saveDb();
+      return sendJson(res, 200, { ok: true });
+    }
+    if (p === '/api/admin/help-requests') {
+      const list = (db.helpRequests || []).slice(0, 100).map(hr => {
+        const u = hr.userId ? db.users.find(x => x.id === hr.userId) : null;
+        return { id: hr.id, userId: hr.userId, contact: hr.contact,
+          username: u ? displayName(u) : (hr.username || ''),
+          accountFound: !!u, status: hr.status, readByAdmin: !!hr.readByAdmin,
+          messages: hr.messages, at: hr.at, updatedAt: hr.updatedAt };
+      });
+      return sendJson(res, 200, { helpRequests: list,
+        unread: list.filter(x => !x.readByAdmin && x.status === 'OPEN').length });
+    }
+    if (p === '/api/admin/help-reply' && req.method === 'POST') {
+      const hr = (db.helpRequests || []).find(x => x.id === body.id);
+      if (!hr) return sendJson(res, 404, { error: 'Help request not found.' });
+      const text = String(body.text || '').trim().slice(0, 500);
+      if (text) hr.messages.push({ from: 'admin', text, at: now() });
+      if (body.done) hr.status = 'DONE';
+      hr.readByAdmin = true; hr.updatedAt = now();
+      logAdmin('HELP_REPLY', hr.contact + (body.done ? ' - marked done' : ' - replied'));
+      saveDb();
+      return sendJson(res, 200, { ok: true, status: hr.status, messages: hr.messages });
     }
     if (p === '/api/admin/announcement' && req.method === 'GET') {
       return sendJson(res, 200, { message: db.announcement || '', photo: db.announcementPhoto || '' });
@@ -1170,6 +1385,19 @@ async function api(req, res, url) {
         ', photo ' + (db.announcementPhoto ? 'set' : 'cleared'));
       saveDb();
       return sendJson(res, 200, { ok: true, message: db.announcement, photo: db.announcementPhoto });
+    }
+    if (p === '/api/admin/instagram' && req.method === 'GET') {
+      return sendJson(res, 200, { instagramUrl: db.instagramUrl || '' });
+    }
+    if (p === '/api/admin/instagram' && req.method === 'POST') {
+      const raw = String(body.url != null ? body.url : (body.instagramUrl || '')).trim();
+      const url = normalizeInstagramUrl(raw);
+      if (url === null)
+        return sendJson(res, 400, { error: 'Only an Instagram link is allowed. Paste your channel link like https://www.instagram.com/yourname' });
+      db.instagramUrl = url;
+      logAdmin('INSTAGRAM_LINK', url ? ('Set to ' + url) : 'Cleared (ball hidden)');
+      saveDb();
+      return sendJson(res, 200, { ok: true, instagramUrl: db.instagramUrl });
     }
     if (p === '/api/admin/broadcasts' && req.method === 'GET') {
       return sendJson(res, 200, { broadcasts: db.broadcasts.slice().sort((a, b) => b.at - a.at) });
@@ -1277,6 +1505,19 @@ async function api(req, res, url) {
         totalRefers: db.users.filter(u => u.referredBy).length,
         completedRefers: db.users.filter(u => u.referredBy && u.referBonusPaid).length,
         unreadMessages: db.messages.filter(m => m.from === 'user' && !m.readByAdmin).length,
+        report: (() => {
+          const txToday = db.transactions.filter(x => istDate(x.at) === today);
+          const betToday = txToday.filter(x => x.type === 'GAME_BET')
+            .reduce((sum, x) => sum + Math.abs(x.amount), 0);
+          const paidToday = txToday.filter(x => x.amount > 0)
+            .reduce((sum, x) => sum + x.amount, 0);
+          return { newUsersToday: db.users.filter(u => istDate(u.createdAt) === today).length,
+            activeToday: db.users.filter(u => istDate(u.lastActiveAt || 0) === today ||
+              (u.playDays || []).includes(today) || istDate(u.createdAt) === today).length,
+            coinsBetToday: betToday, coinsPaidToday: paidToday,
+            totalUsers: db.users.length,
+            openHelpRequests: (db.helpRequests || []).filter(x => x.status === 'OPEN' && !x.readByAdmin).length };
+        })(),
         totalBets: db.predictions.length,
         currentRound: publicRound(),
         currentRoundBets: { count: roundBets.length,

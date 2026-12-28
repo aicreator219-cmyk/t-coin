@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>T COIN Admin</title>
+<script>const TCOIN_LOGO="data:image/jpeg;base64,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";
+try{var _fl=document.createElement('link');_fl.rel='icon';_fl.type='image/jpeg';_fl.href=TCOIN_LOGO;document.head.appendChild(_fl);}catch(e){}</script>
 <style>
 :root{--sand:#F7F5EF;--maroon:#521C32;--maroon2:#8B5267;--grey:#EAE7E1;--green:#188B59;--red:#D94A50}
 *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif}
@@ -58,12 +60,18 @@ canvas{width:100%;height:auto;display:block}
 .user-row{display:flex;align-items:center;gap:10px}
 .bc-thumb{width:90px;height:90px;object-fit:cover;border-radius:14px;flex:0 0 90px}
 
+.admin-logo{width:54px;height:54px;object-fit:cover;border-radius:14px;box-shadow:0 6px 16px rgba(82,28,50,.25)}
+.login-logo{width:150px;height:150px;object-fit:cover;border-radius:24px;display:block;margin:0 auto 14px;
+  box-shadow:0 12px 30px rgba(82,28,50,.28)}
+.head-row{display:flex;align-items:center;gap:14px}
+.avatar img.admin-logo{width:100%;height:100%;object-fit:cover;border-radius:50%}
 </style>
 </head>
 <body>
 <div class="toast" id="toast"></div>
 
-<section id="loginView" style="max-width:380px;margin:60px auto">
+<section id="loginView" style="max-width:380px;margin:40px auto">
+  <img class="login-logo logo-img" alt="T COIN">
   <h1 style="text-align:center">T COIN</h1>
   <p class="muted" style="text-align:center;margin-bottom:24px">Admin Panel</p>
   <div class="card">
@@ -74,7 +82,7 @@ canvas{width:100%;height:auto;display:block}
 
 <div id="panelView" class="hidden">
   <div style="display:flex;justify-content:space-between;align-items:center">
-    <div><h1>T COIN</h1><p class="muted">Admin Panel</p></div>
+    <div class="head-row"><img class="admin-logo logo-img" alt="T COIN"><div><h1>T COIN</h1><p class="muted">Admin Panel</p></div></div>
     <button class="ghost" id="logoutBtn">Log Out</button>
   </div>
   <div class="tabs">
@@ -91,6 +99,21 @@ canvas{width:100%;height:auto;display:block}
 
   <section id="tab-dash">
     <div class="card"><h2>Overview</h2><p class="muted" id="storageInfo" style="margin-bottom:12px"></p><div class="stats" id="stats"></div></div>
+    <div class="card"><h2>Today's Report</h2><div class="stats" id="reportStats"></div></div>
+    <div class="card"><h2>Bonus to All Users</h2>
+      <p class="muted" style="margin-bottom:10px">Send bonus T Coins to every user in one click. Every user gets a notification and a history entry.</p>
+      <div class="row">
+        <input id="bonusAllAmount" type="number" min="1" placeholder="Bonus amount (T Coins)" style="flex:1">
+        <input id="bonusAllReason" maxlength="200" placeholder="Reason (shown to users)" style="flex:2">
+      </div>
+      <button id="bonusAllBtn" style="width:100%">Send Bonus to All Users</button>
+    </div>
+    <div class="card"><h2>Instagram Channel Link</h2>
+      <p class="muted" style="margin-bottom:10px">Paste your Instagram channel link here. Users will see a small Instagram ball near the Help ball - tapping it opens your channel in a new tab. Leave it empty and Save to hide the ball. Only instagram.com links are accepted.</p>
+      <input id="instaUrl" placeholder="https://www.instagram.com/yourname" style="width:100%;margin-bottom:10px">
+      <div class="row"><button id="instaSave" style="flex:1">Save Instagram Link</button><button class="ghost" id="instaClear" style="flex:1">Clear (Hide Ball)</button></div>
+      <p class="muted" id="instaCurrent" style="margin-top:10px"></p>
+    </div>
     <div class="card"><h2>Last 7 Days</h2>
       <h3>Bets per Day</h3><canvas id="chartBets" width="700" height="220"></canvas>
       <h3>New Users per Day</h3><canvas id="chartUsers" width="700" height="220"></canvas>
@@ -126,6 +149,13 @@ canvas{width:100%;height:auto;display:block}
       <div class="stats" id="udStats" style="margin-top:12px"></div>
       <div class="row" style="margin-top:12px">
         <button class="red" id="udSuspend" style="flex:1">Suspend This User</button>
+        <button class="red" id="udDelete" style="flex:1;background:#7f1d1d">Delete This User</button>
+      </div>
+      <h3>Set New Password</h3>
+      <p class="muted" style="margin-bottom:10px">Old password is never shown. Set a new password here and tell it to the user - they log in with the new password. User is logged out everywhere.</p>
+      <div class="row">
+        <input id="udNewPass" type="text" placeholder="New password (at least 6 characters)" style="flex:2">
+        <button id="udSetPass" style="flex:1">Set New Password</button>
       </div>
       <h3>Membership</h3>
       <div class="row">
@@ -208,6 +238,9 @@ canvas{width:100%;height:auto;display:block}
   </section>
 
   <section id="tab-chat" class="hidden">
+    <div class="card"><h2>Forgot Password Help Requests</h2>
+      <p class="muted" style="margin-bottom:10px">Users who cannot log in send a request here. Open their wallet in Users tab, set a new password, then reply here and mark done.</p>
+      <div class="list" id="helpList"></div></div>
     <div class="card"><h2>Support Inbox</h2><div class="list" id="threadList"></div></div>
     <div class="card hidden" id="chatCard">
       <h2 id="chatTitle">Chat</h2>
@@ -253,6 +286,19 @@ async function api(path, opts){
   return d;
 }
 const post = (p,b) => api(p,{method:'POST',body:JSON.stringify(b||{})});
+document.querySelectorAll('.logo-img').forEach(el => { el.src = TCOIN_LOGO; });
+$('bonusAllBtn').onclick = async () => {
+  const amount = Math.floor(Number($('bonusAllAmount').value));
+  if(!amount || amount < 1){ toast('Enter a bonus amount first.'); return; }
+  if(!confirm('Send ' + amount + ' T Coins bonus to ALL users?')) return;
+  try {
+    const d = await post('/api/admin/bonus-all',
+      {amount, reason: $('bonusAllReason').value.trim()});
+    toast('Bonus sent: ' + d.amount + ' T Coins to ' + d.count + ' users.');
+    $('bonusAllAmount').value = ''; $('bonusAllReason').value = '';
+    loadStats(); loadUsers();
+  } catch(e){ toast(e.message); }
+};
 const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const when = t => new Date(t).toLocaleString();
 function avatarHtml(photo, name, cls){
@@ -269,7 +315,7 @@ $('logoutBtn').onclick = async () => { await post('/api/admin/logout'); location
 
 function showPanel(){
   $('loginView').classList.add('hidden'); $('panelView').classList.remove('hidden');
-  loadStats(); loadUsers(); loadRequests(); loadMemberships(); loadRefer(); loadBroadcasts(); loadThreads(); loadAnnouncement(); loadGame(); loadMore();
+  loadStats(); loadUsers(); loadRequests(); loadMemberships(); loadRefer(); loadBroadcasts(); loadThreads(); loadAnnouncement(); loadInstagram(); loadGame(); loadMore();
 }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on'));
@@ -331,7 +377,7 @@ function showPhotoFull(src){
 }
 function chatMsgHtml(m, mine){
   let h = '<div style="display:flex;gap:8px;align-items:flex-end;' + (mine ? 'flex-direction:row-reverse' : '') + '">' +
-    (mine ? '<span class="avatar sm">A</span>' : avatarHtml(chatUserPhoto, chatUsername, 'sm')) +
+    (mine ? '<span class="avatar sm"><img class="admin-logo" src="' + TCOIN_LOGO + '" alt="Admin"></span>' : avatarHtml(chatUserPhoto, chatUsername, 'sm')) +
     '<div class="msg ' + (mine ? 'me' : 'them') + '">';
   if(m.photo) h += '<img class="chat-photo" src="' + m.photo + '" alt="Photo" onclick="showPhotoFull(this.src)">';
   else if(m.photoExpired) h += '<div class="photo-expired">Photo expired</div>';
@@ -372,6 +418,29 @@ $('announcePhotoClear').onclick = async () => {
   try { await post('/api/admin/announcement', {photo:''});
     announcePhotoData = ''; $('announcePhoto').value=''; showAnnouncePreview(); toast('Photo cleared.'); }
   catch(e){ toast(e.message); }
+};
+
+/* Instagram channel link: save hote hi user ke gole par wahi link lag jata hai */
+function showInstaCurrent(url){
+  $('instaCurrent').textContent = url
+    ? 'Live now: ' + url + ' - users can tap the Instagram ball to open it.'
+    : 'No link saved - the Instagram ball is hidden from users.';
+}
+async function loadInstagram(){
+  try { const d = await api('/api/admin/instagram');
+    $('instaUrl').value = d.instagramUrl || ''; showInstaCurrent(d.instagramUrl || '');
+  } catch(e){}
+}
+$('instaSave').onclick = async () => {
+  try { const d = await post('/api/admin/instagram', {url:$('instaUrl').value.trim()});
+    $('instaUrl').value = d.instagramUrl || ''; showInstaCurrent(d.instagramUrl || '');
+    toast(d.instagramUrl ? 'Instagram link saved. The ball is live for users.' : 'Link cleared. Instagram ball hidden.');
+  } catch(e){ toast(e.message); }
+};
+$('instaClear').onclick = async () => {
+  try { await post('/api/admin/instagram', {url:''});
+    $('instaUrl').value = ''; showInstaCurrent(''); toast('Instagram ball hidden from users.');
+  } catch(e){ toast(e.message); }
 };
 
 function drawChart(cv, days, key, color){
@@ -416,12 +485,19 @@ async function loadStats(){
       '<div><span>Bets This Round</span><strong>'+s.currentRoundBets.count+'</strong></div>'+
       '<div><span>Coins on BIG / SMALL</span><strong>'+s.currentRoundBets.big+' / '+s.currentRoundBets.small+'</strong></div>'+
       '<div><span>Last Results</span><strong>'+s.lastResults.map(r=>r.result).join(', ')+'</strong></div>';
+    const rep = s.report || {};
+    $('reportStats').innerHTML =
+      [['New Users Today',rep.newUsersToday||0],['Active Today',rep.activeToday||0],
+       ['Coins Bet Today',rep.coinsBetToday||0],['Coins Paid Today',rep.coinsPaidToday||0],
+       ['Total Users',rep.totalUsers||0],['Forgot Password Requests',rep.openHelpRequests||0]]
+      .map(x=>'<div class="stat"><b>'+x[1]+'</b><span>'+x[0]+'</span></div>').join('');
     const rb = $('reqBadge'), cb = $('chatBadge');
     rb.textContent = s.pendingRequests; rb.classList.toggle('hidden', !s.pendingRequests);
     const mb = $('memBadge');
     mb.textContent = s.pendingMembershipRequests || 0;
     mb.classList.toggle('hidden', !s.pendingMembershipRequests);
-    cb.textContent = s.unreadMessages; cb.classList.toggle('hidden', !s.unreadMessages);
+    const chatUnread = s.unreadMessages + ((s.report && s.report.openHelpRequests) || 0);
+    cb.textContent = chatUnread; cb.classList.toggle('hidden', !chatUnread);
     const ch = await api('/api/admin/charts');
     drawChart('chartBets', ch.days, 'bets', '#521C32');
     drawChart('chartUsers', ch.days, 'newUsers', '#8B5267');
@@ -516,6 +592,29 @@ $('udNotifySend').onclick = async () => {
   } catch(e){ toast(e.message); }
 };
 $('udSuspend').onclick = () => { if(detailUserId) toggleSuspend(detailUserId, $('udSuspend').dataset.suspend === '1'); };
+$('udSetPass').onclick = async () => {
+  if(!detailUserId) return;
+  const pw = $('udNewPass').value.trim();
+  if(pw.length < 6){ toast('New password must be at least 6 characters.'); return; }
+  if(!confirm('Set this new password for the user? Tell the user this password: ' + pw)) return;
+  try {
+    await post('/api/admin/set-password', {userId: detailUserId, password: pw});
+    toast('New password set. Tell the user: ' + pw);
+    $('udNewPass').value = '';
+  } catch(e){ toast(e.message); }
+};
+$('udDelete').onclick = async () => {
+  if(!detailUserId) return;
+  if(!confirm('Delete this user forever? Their account, wallet, history and chat will be removed. This cannot be undone.')) return;
+  if(!confirm('Are you fully sure? Tap OK to delete this user.')) return;
+  try {
+    await post('/api/admin/delete-user', {userId: detailUserId});
+    toast('User deleted.');
+    detailUserId = null;
+    $('userDetailCard').classList.add('hidden');
+    loadUsers(); loadStats();
+  } catch(e){ toast(e.message); }
+};
 $('udCredit').onclick = () => detailAdjust(1);
 $('udDeduct').onclick = () => detailAdjust(-1);
 window.adjust = async (userId, sign) => {
@@ -649,7 +748,40 @@ window.referDetail = (userId) => {
 };
 $('referSearch').addEventListener('input', loadRefer);
 
+async function loadHelpRequests(){
+  try {
+    const d = await api('/api/admin/help-requests');
+    $('helpList').innerHTML = d.helpRequests.length ? d.helpRequests.map(hr =>
+      '<div style="display:block"><span><strong>'+esc(hr.username || hr.contact)+'</strong> ('+esc(hr.contact)+')'+
+      (hr.accountFound ? ' &middot; User ID '+hr.userId : ' &middot; <span style="color:var(--red)">account not found</span>')+
+      ' <span class="pill '+(hr.status==='DONE'?'ok':'pend')+'">'+hr.status+'</span>'+
+      (!hr.readByAdmin && hr.status==='OPEN' ? ' <span class="badge">new</span>' : '')+
+      '<br><span class="muted">'+when(hr.updatedAt)+'</span></span>'+
+      '<div style="margin:8px 0">'+hr.messages.map(m =>
+        '<div style="margin:6px 0;text-align:'+(m.from==='admin'?'right':'left')+'">'+
+        '<span style="display:inline-block;padding:8px 12px;border-radius:12px;max-width:85%;'+
+        (m.from==='admin' ? 'background:var(--maroon);color:#fff' : 'background:var(--sand)')+'">'+
+        (m.from==='admin' ? '<strong>Admin:</strong> ' : '')+esc(m.text)+'</span></div>').join('')+'</div>'+
+      '<div class="row"><input id="helpReply-'+hr.id+'" placeholder="Reply to user (new password etc.)" style="flex:2;margin:0">'+
+      '<button class="small green" onclick="helpReply(\''+hr.id+'\',false)">Reply</button>'+
+      '<button class="small ghost" onclick="helpReply(\''+hr.id+'\',true)">Reply + Done</button>'+
+      (hr.userId ? '<button class="small" onclick="document.querySelector(\'[data-tab=users]\').click();userDetail(\''+hr.userId+'\')">Open Wallet</button>' : '')+
+      '</div></div>').join('')
+      : '<div><span class="muted">No forgot password requests yet.</span></div>';
+  } catch(e){}
+}
+window.helpReply = async (id, done) => {
+  const el = $('helpReply-' + id);
+  const text = el ? el.value.trim() : '';
+  if(!text && !done){ toast('Write a reply first.'); return; }
+  try {
+    await post('/api/admin/help-reply', {id, text, done});
+    toast(done ? 'Reply sent and marked done.' : 'Reply sent to user.');
+    loadHelpRequests(); loadStats();
+  } catch(e){ toast(e.message); }
+};
 async function loadThreads(){
+  loadHelpRequests();
   try {
     const d = await api('/api/admin/threads');
     $('threadList').innerHTML = d.threads.length ? d.threads.map(t =>
@@ -750,9 +882,10 @@ const GAME_LIST = [
   {key:'numberguess', name:'Number Guess', sub:'Number 1-10 round game, win 10x'},
   {key:'treasure', name:'Treasure Box', sub:'10 boxes, 3 treasure 7 bomb, win 3x'},
   {key:'tower', name:'Tower Building', sub:'Place blocks, collect prize, up to 10x'},
-  {key:'plinko', name:'Plinko', sub:'Drop ball on pegs, slots up to 10x'}
+  {key:'plinko', name:'Plinko', sub:'Drop ball on pegs, slots up to 10x'},
+  {key:'rps', name:'Rock Paper Scissors', sub:'Beat the computer hand, win 2x, draw coins back'}
 ];
-let gamesOn = {bigsmall:true, coinflip:true, dice:true, numberguess:true, treasure:true, tower:true, plinko:true};
+let gamesOn = {bigsmall:true, coinflip:true, dice:true, numberguess:true, treasure:true, tower:true, plinko:true, rps:true};
 let gameStatsData = {};
 function renderPause(){ /* BIG & SMALL on/off now lives in the Games list below */ }
 function renderGameToggles(){
