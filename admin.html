@@ -67,6 +67,7 @@ canvas{width:100%;height:auto;display:block}
     <button data-tab="users">Users</button>
     <button data-tab="requests">Requests<span class="badge hidden" id="reqBadge"></span></button>
     <button data-tab="membership">Membership<span class="badge hidden" id="memBadge"></span></button>
+    <button data-tab="refer">Refer</button>
     <button data-tab="chat">Support<span class="badge hidden" id="chatBadge"></span></button>
     <button data-tab="game">Game</button>
     <button data-tab="more">More</button>
@@ -142,6 +143,19 @@ canvas{width:100%;height:auto;display:block}
       <p class="muted" style="margin-top:10px">To give membership directly, open a user in the Users tab and use the Membership controls in their wallet.</p></div>
   </section>
 
+  <section id="tab-refer" class="hidden">
+    <div class="card"><h2>Refer Dashboard</h2>
+      <p class="muted" style="margin-bottom:12px">A referred user plays 5 games (BIG/SMALL bets), then the referrer gets +20 T Coins. 10 completed refers = one-time +50 T Coins gift.</p>
+      <div class="stats" id="referStats"></div>
+      <div class="list" id="referGiftList" style="margin-top:6px"></div>
+    </div>
+    <div class="card"><h2>Referrers</h2>
+      <input id="referSearch" placeholder="Search by User ID, mobile, email, username or refer code">
+      <div class="list" id="referUserList"></div>
+    </div>
+    <div class="card"><h2>Recent Refer Activity</h2><div class="list" id="referActivityList"></div></div>
+  </section>
+
   <section id="tab-chat" class="hidden">
     <div class="card"><h2>Support Inbox</h2><div class="list" id="threadList"></div></div>
     <div class="card hidden" id="chatCard">
@@ -201,17 +215,18 @@ $('logoutBtn').onclick = async () => { await post('/api/admin/logout'); location
 
 function showPanel(){
   $('loginView').classList.add('hidden'); $('panelView').classList.remove('hidden');
-  loadStats(); loadUsers(); loadRequests(); loadMemberships(); loadThreads(); loadAnnouncement(); loadGame(); loadMore();
+  loadStats(); loadUsers(); loadRequests(); loadMemberships(); loadRefer(); loadThreads(); loadAnnouncement(); loadGame(); loadMore();
 }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on'));
   b.classList.add('on');
-  ['dash','users','requests','membership','chat','game','more'].forEach(t =>
+  ['dash','users','requests','membership','refer','chat','game','more'].forEach(t =>
     $('tab-'+t).classList.toggle('hidden', t !== b.dataset.tab));
   if(b.dataset.tab==='dash'){ loadStats(); }
   if(b.dataset.tab==='users') loadUsers();
   if(b.dataset.tab==='requests') loadRequests();
   if(b.dataset.tab==='membership') loadMemberships();
+  if(b.dataset.tab==='refer') loadRefer();
   if(b.dataset.tab==='chat') loadThreads();
   if(b.dataset.tab==='game') loadGame();
   if(b.dataset.tab==='more') loadMore();
@@ -334,6 +349,7 @@ async function loadStats(){
        ['Total Bets',s.totalBets],['Total Bet Amount',s.totalBetAmount],
        ['Bet Amount Today',s.betAmountToday],['Pending Requests',s.pendingRequests],
        ['Membership Requests',s.pendingMembershipRequests||0],['Active Members',s.activeMembers||0],
+       ['Total Refers',s.totalRefers||0],['Completed Refers',s.completedRefers||0],
        ['Unread Messages',s.unreadMessages],['Suspended',s.suspendedUsers],
        ['Game', s.gamePaused ? 'PAUSED' : 'LIVE']]
       .map(x=>'<div class="stat"><b>'+x[1]+'</b><span>'+x[0]+'</span></div>').join('');
@@ -495,6 +511,37 @@ $('udMemberGive').onclick = async () => {
   } catch(e){ toast(e.message); }
 };
 $('udMemberRemove').onclick = () => { if(detailUserId) memRemove(detailUserId); };
+
+async function loadRefer(){
+  try {
+    const q = encodeURIComponent($('referSearch').value || '');
+    const d = await api('/api/admin/refer?q=' + q);
+    const t = d.totals;
+    $('referStats').innerHTML =
+      [['Total Refers',t.totalRefers],['Completed',t.completed],['Pending',t.pending],
+       ['Coins Given',t.coinsGiven],['50-Coin Gifts',t.giftCount],
+       ['Bonus / Refer',t.bonusPerRefer],['Games Needed',t.gamesNeeded]]
+      .map(x=>'<div class="stat"><b>'+x[1]+'</b><span>'+x[0]+'</span></div>').join('');
+    $('referGiftList').innerHTML = t.giftUsers.length
+      ? '<div><span><strong>+' + t.giftAmount + ' T Coins gift received by:</strong><br><span class="muted">' +
+        t.giftUsers.map(u=>esc(u.username)+' ('+u.id+')'+(u.at?' &middot; '+when(u.at):'')).join('<br>') + '</span></span></div>'
+      : '<div><span class="muted">No one has received the +' + t.giftAmount + ' T Coins gift yet (needs ' + t.giftAt + ' completed refers).</span></div>';
+    $('referUserList').innerHTML = d.perUser.length ? d.perUser.map(r =>
+      '<div><span><strong>'+esc(r.username)+'</strong> ('+r.id+')<br>'+
+      '<span class="muted">'+(r.contact?esc(r.contact)+' &middot; ':'')+'Code '+esc(r.referCode)+
+      ' &middot; Refers '+r.total+' &middot; Completed '+r.completed+' &middot; Pending '+r.pending+
+      (r.giftPaid?' &middot; Gift received':'')+'</span></span>'+
+      '<strong>'+r.coinsEarned+' T Coins</strong></div>').join('')
+      : '<div><span class="muted">No refers yet.</span></div>';
+    $('referActivityList').innerHTML = d.activity.length ? d.activity.map(a =>
+      '<div><span><strong>'+esc(a.referrer)+'</strong> ('+a.referrerId+') &rarr; <strong>'+esc(a.referred)+'</strong> ('+a.referredId+')<br>'+
+      '<span class="muted">Joined '+when(a.joinedAt)+' &middot; Games '+a.games+'/'+a.gamesNeeded+'</span></span>'+
+      (a.bonusPaid ? '<span class="pill ok">+20 paid'+(a.bonusPaidAt?' &middot; '+when(a.bonusPaidAt):'')+'</span>'
+                   : '<span class="pill pend">Pending '+a.games+'/'+a.gamesNeeded+'</span>')+'</div>').join('')
+      : '<div><span class="muted">No refer activity yet.</span></div>';
+  } catch(e){ toast(e.message); }
+}
+$('referSearch').addEventListener('input', loadRefer);
 
 async function loadThreads(){
   try {

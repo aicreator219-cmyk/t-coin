@@ -154,6 +154,7 @@ body.vip nav button.on{color:#8a6d00}body.vvip nav button.on{color:#0369a1}
   <p class="center muted" style="margin-bottom:26px">BIG &amp; SMALL &middot; Fair Game Play</p>
   <input id="authUser" placeholder="Mobile Number or Email" autocomplete="username" inputmode="email">
   <input id="authPass" type="password" placeholder="Password" autocomplete="current-password">
+  <input id="authRef" placeholder="Refer Code (optional)" autocomplete="off" class="hidden" style="text-transform:uppercase">
   <button class="btn" id="authBtn">Log In</button>
   <button class="link" id="authToggle">New here? Create account</button>
   <p class="center muted">New users get 10 free T Coins.<br>T Coins are virtual game coins only.</p>
@@ -231,6 +232,24 @@ body.vip nav button.on{color:#8a6d00}body.vvip nav button.on{color:#0369a1}
       <button class="btn" data-member-request="VVIP 599">Request VVIP 599</button>
     </div>
     <p class="center muted" style="margin:0 16px">Send a request and chat with admin. Membership starts after admin approves it.</p>
+    <div class="card" style="margin-top:16px">
+      <h2>Refer &amp; Earn</h2>
+      <p class="muted">Invite friends with your refer link. When a friend creates an account with your code and plays <strong>5 games</strong> (BIG/SMALL bets), you get <strong>+20 T Coins</strong>. Complete <strong>10 refers</strong> and get a <strong>+50 T Coins gift</strong>.</p>
+      <p class="muted" style="margin:12px 0 6px">Your Refer Code</p>
+      <div class="center" style="font-size:24px;font-weight:800;letter-spacing:2px;color:var(--maroon)" id="referCode">-</div>
+      <p class="muted" style="margin:12px 0 6px">Your Refer Link</p>
+      <input id="referLink" readonly value="">
+      <div class="row">
+        <button class="btn" id="copyReferBtn">Copy Link</button>
+        <button class="ghost" id="shareReferBtn">Share</button>
+      </div>
+      <div class="list" id="referStats" style="margin-top:8px"></div>
+      <p class="muted" style="margin-top:10px">10-Refer Gift Progress</p>
+      <div class="progress"><i id="referGiftBar" style="width:0%"></i></div>
+      <p class="muted" id="referGiftText">Progress: 0/10 completed refers</p>
+      <h2 style="margin-top:16px">Your Refers</h2>
+      <div class="list" id="referList"></div>
+    </div>
   </main>
 
   <!-- WALLET -->
@@ -317,15 +336,22 @@ async function api(path, opts){
 const post = (path, body) => api(path, {method:'POST', body:JSON.stringify(body||{})});
 
 /* auth */
-$('authToggle').onclick = () => { signupMode=!signupMode;
+function setSignupMode(on){ signupMode = on;
   $('authBtn').textContent = signupMode ? 'Create Account' : 'Log In';
-  $('authToggle').textContent = signupMode ? 'Already have an account? Log in' : 'New here? Create account'; };
+  $('authToggle').textContent = signupMode ? 'Already have an account? Log in' : 'New here? Create account';
+  $('authRef').classList.toggle('hidden', !signupMode); }
+$('authToggle').onclick = () => setSignupMode(!signupMode);
+(function(){ const ref = new URLSearchParams(location.search).get('ref');
+  if(ref){ $('authRef').value = ref.trim().toUpperCase(); setSignupMode(true); } })();
 $('authBtn').onclick = async () => {
   try {
     const d = await post(signupMode ? '/api/signup' : '/api/login',
-      {contact:$('authUser').value, password:$('authPass').value});
+      {contact:$('authUser').value, password:$('authPass').value,
+       refCode: signupMode ? $('authRef').value.trim() : ''});
     me = d.user; showApp();
-    if(d.welcome) toast('Welcome to T COIN! You have received 10 T Coins.');
+    if(d.welcome) toast(d.referApplied
+      ? 'Welcome to T COIN! You have received 10 T Coins. Refer code applied.'
+      : 'Welcome to T COIN! You have received 10 T Coins.');
   } catch(e){ toast(e.message); }
 };
 $('logoutBtn').onclick = async () => { await post('/api/logout'); location.reload(); };
@@ -337,7 +363,7 @@ $('changePassBtn').onclick = async () => {
 
 function showApp(){
   $('authView').classList.add('hidden'); $('appView').classList.remove('hidden');
-  renderMe(); refreshGame(); refreshLists(); loadAnnouncement();
+  renderMe(); refreshGame(); refreshLists(); loadAnnouncement(); loadRefer();
 }
 function renderMe(){
   if(!me) return;
@@ -567,6 +593,52 @@ $('chatPhoto').addEventListener('change', async () => {
 document.querySelectorAll('[data-close]').forEach(b =>
   b.onclick = () => b.closest('.modal').classList.remove('open'));
 
+/* refer & earn */
+async function loadRefer(){
+  try {
+    const d = await api('/api/refer');
+    $('referCode').textContent = d.referCode || '-';
+    $('referLink').value = location.origin + '/?ref=' + encodeURIComponent(d.referCode || '');
+    $('referStats').innerHTML =
+      '<div><span>Total Refers</span><strong>' + d.totalReferred + '</strong></div>' +
+      '<div><span>Completed (5 games)</span><strong>' + d.completed + '</strong></div>' +
+      '<div><span>Pending</span><strong>' + d.pending + '</strong></div>' +
+      '<div><span>Total Refer Earning</span><strong>' + d.totalEarning + ' T Coins</strong></div>';
+    $('referGiftBar').style.width = Math.min(100, d.giftProgress / d.giftAt * 100) + '%';
+    $('referGiftText').textContent = d.giftPaid
+      ? 'Gift received: +' + d.giftAmount + ' T Coins'
+      : 'Progress: ' + d.giftProgress + '/' + d.giftAt + ' completed refers - get +' + d.giftAmount + ' T Coins gift';
+    $('referList').innerHTML = d.referred.length ? d.referred.map(r =>
+      '<div><span>' + r.name + ' (' + r.id + ')<br><span class="muted">Joined ' +
+      new Date(r.joinedAt).toLocaleDateString() + ' &middot; Games ' + r.games + '/' + r.gamesNeeded + '</span></span>' +
+      (r.bonusPaid ? '<span class="pos">+' + r.bonus + ' received</span>'
+                   : '<span class="muted">Pending ' + r.games + '/' + r.gamesNeeded + '</span>') + '</div>').join('')
+      : '<div><span class="muted">No refers yet. Share your link with friends.</span></div>';
+  } catch(e){}
+}
+async function copyText(text){
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch(e){
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch(_){}
+    ta.remove(); return ok;
+  }
+}
+$('copyReferBtn').onclick = async () => {
+  const ok = await copyText($('referLink').value);
+  toast(ok ? 'Refer link copied.' : 'Copy failed. Long-press the link to copy it.');
+};
+$('shareReferBtn').onclick = async () => {
+  const link = $('referLink').value;
+  const text = 'Join T COIN with my refer code and get 10 free T Coins: ' + link;
+  if(navigator.share){
+    try { await navigator.share({title:'T COIN', text, url:link}); return; } catch(e){}
+  }
+  const ok = await copyText(link);
+  toast(ok ? 'Refer link copied. Send it to your friends.' : 'Copy failed. Long-press the link to copy it.');
+};
+
 /* membership */
 document.querySelectorAll('[data-member-request]').forEach(b => b.onclick = async () => {
   try {
@@ -591,7 +663,7 @@ document.querySelectorAll('#bottomNav button').forEach(b => {
     ['home','membership','wallet','history','profile'].forEach(p =>
       $('page-'+p).classList.toggle('hidden', p !== b.dataset.page));
     if(b.dataset.page !== 'home') refreshLists();
-    if(b.dataset.page === 'membership') refreshMe();
+    if(b.dataset.page === 'membership'){ refreshMe(); loadRefer(); }
     window.scrollTo(0,0);
   };
 });
