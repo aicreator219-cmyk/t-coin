@@ -38,6 +38,7 @@ button.green{background:var(--green)}button.red{background:var(--red)}
 textarea{min-height:84px;resize:vertical}
 .pill{display:inline-block;padding:2px 10px;border-radius:20px;font-size:12px;font-weight:700}
 .pill.big{background:#f3e2ea;color:var(--maroon)}.pill.smallp{background:var(--grey);color:#555}
+.pill.vip{background:#fdf0c0;color:#8a6d00}.pill.vvip{background:#d9f2ff;color:#0369a1}
 .pill.pend{background:#fff3d6;color:#8a6d00}.pill.ok{background:#dff3e8;color:var(--green)}.pill.no{background:#fbe3e4;color:var(--red)}
 canvas{width:100%;height:auto;display:block}
 </style>
@@ -63,6 +64,7 @@ canvas{width:100%;height:auto;display:block}
     <button data-tab="dash" class="on">Dashboard</button>
     <button data-tab="users">Users</button>
     <button data-tab="requests">Requests<span class="badge hidden" id="reqBadge"></span></button>
+    <button data-tab="membership">Membership<span class="badge hidden" id="memBadge"></span></button>
     <button data-tab="chat">Support<span class="badge hidden" id="chatBadge"></span></button>
     <button data-tab="game">Game</button>
     <button data-tab="more">More</button>
@@ -77,9 +79,12 @@ canvas{width:100%;height:auto;display:block}
     <div class="card"><h2>Current Round</h2><div class="list" id="roundInfo"></div>
       <p class="muted" style="margin-top:10px">Results are fair and locked before each round starts. Admin cannot change results.</p></div>
     <div class="card"><h2>Add Coin Message for All Users</h2>
-      <p class="muted" style="margin-bottom:10px">This message shows at the top of the Add Coin section for every user. Leave it empty and save to hide it.</p>
+      <p class="muted" style="margin-bottom:10px">This message and photo show above every user chat (Add T Coin, T Out Coin, Membership) and in the Add Coin section.</p>
       <textarea id="announceText" maxlength="500" placeholder="Write a message for all users..."></textarea>
-      <div class="row"><button id="announceSave">Save Message</button><button class="ghost" id="announceClear">Clear Message</button></div>
+      <p class="muted" style="margin-bottom:8px">Photo (optional, under 500 KB) - shows with the message above every chat (Add T Coin, T Out Coin, Membership):</p>
+      <input type="file" id="announcePhoto" accept="image/png,image/jpeg,image/webp,image/gif">
+      <img id="announcePreview" class="hidden" style="max-width:100%;border-radius:12px;margin-bottom:10px" alt="">
+      <div class="row"><button id="announceSave">Save Message &amp; Photo</button><button class="ghost" id="announceClear">Clear Message</button><button class="ghost" id="announcePhotoClear">Clear Photo</button></div>
     </div>
   </section>
 
@@ -100,6 +105,17 @@ canvas{width:100%;height:auto;display:block}
       <h2 id="udTitle">User Wallet</h2>
       <div class="list" id="udInfo"></div>
       <div class="stats" id="udStats" style="margin-top:12px"></div>
+      <h3>Membership</h3>
+      <div class="row">
+        <select id="udMemberLevel" style="flex:1">
+          <option value="VIP 299">VIP 299 (Gold, 20/day, 600 total)</option>
+          <option value="VVIP 599">VVIP 599 (Diamond, 40/day, 1200 total)</option>
+        </select>
+      </div>
+      <div class="row">
+        <button id="udMemberGive">Give Membership</button>
+        <button class="ghost" id="udMemberRemove">Remove Membership</button>
+      </div>
       <h3>Send / Deduct T Coins</h3>
       <div class="row">
         <input id="udAmount" type="number" min="1" placeholder="Amount" style="flex:1">
@@ -116,6 +132,12 @@ canvas{width:100%;height:auto;display:block}
 
   <section id="tab-requests" class="hidden">
     <div class="card"><h2>Add Coin Requests</h2><div class="list" id="reqList"></div></div>
+  </section>
+
+  <section id="tab-membership" class="hidden">
+    <div class="card"><h2>Membership Requests</h2><div class="list" id="memReqList"></div></div>
+    <div class="card"><h2>Active Members</h2><div class="list" id="memList"></div>
+      <p class="muted" style="margin-top:10px">To give membership directly, open a user in the Users tab and use the Membership controls in their wallet.</p></div>
   </section>
 
   <section id="tab-chat" class="hidden">
@@ -174,30 +196,53 @@ $('logoutBtn').onclick = async () => { await post('/api/admin/logout'); location
 
 function showPanel(){
   $('loginView').classList.add('hidden'); $('panelView').classList.remove('hidden');
-  loadStats(); loadUsers(); loadRequests(); loadThreads(); loadAnnouncement(); loadGame(); loadMore();
+  loadStats(); loadUsers(); loadRequests(); loadMemberships(); loadThreads(); loadAnnouncement(); loadGame(); loadMore();
 }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on'));
   b.classList.add('on');
-  ['dash','users','requests','chat','game','more'].forEach(t =>
+  ['dash','users','requests','membership','chat','game','more'].forEach(t =>
     $('tab-'+t).classList.toggle('hidden', t !== b.dataset.tab));
   if(b.dataset.tab==='dash'){ loadStats(); }
   if(b.dataset.tab==='users') loadUsers();
   if(b.dataset.tab==='requests') loadRequests();
+  if(b.dataset.tab==='membership') loadMemberships();
   if(b.dataset.tab==='chat') loadThreads();
   if(b.dataset.tab==='game') loadGame();
   if(b.dataset.tab==='more') loadMore();
 });
 
-async function loadAnnouncement(){
-  try { const d = await api('/api/admin/announcement'); $('announceText').value = d.message || ''; } catch(e){}
+let announcePhotoData = '';
+function showAnnouncePreview(){
+  const img = $('announcePreview');
+  if(announcePhotoData){ img.src = announcePhotoData; img.classList.remove('hidden'); }
+  else { img.removeAttribute('src'); img.classList.add('hidden'); }
 }
+async function loadAnnouncement(){
+  try { const d = await api('/api/admin/announcement');
+    $('announceText').value = d.message || '';
+    announcePhotoData = d.photo || ''; showAnnouncePreview();
+  } catch(e){}
+}
+$('announcePhoto').addEventListener('change', () => {
+  const f = $('announcePhoto').files[0]; if(!f) return;
+  if(f.size > 500*1024){ toast('Photo is too big. Please choose a photo under 500 KB.'); $('announcePhoto').value=''; return; }
+  const reader = new FileReader();
+  reader.onload = () => { announcePhotoData = reader.result; showAnnouncePreview(); };
+  reader.readAsDataURL(f);
+});
 $('announceSave').onclick = async () => {
-  try { await post('/api/admin/announcement', {message:$('announceText').value}); toast('Message saved. All users can see it now.'); }
+  try { await post('/api/admin/announcement', {message:$('announceText').value, photo:announcePhotoData});
+    toast('Message and photo saved. All users can see it now.'); }
   catch(e){ toast(e.message); }
 };
 $('announceClear').onclick = async () => {
   try { await post('/api/admin/announcement', {message:''}); $('announceText').value=''; toast('Message cleared.'); }
+  catch(e){ toast(e.message); }
+};
+$('announcePhotoClear').onclick = async () => {
+  try { await post('/api/admin/announcement', {photo:''});
+    announcePhotoData = ''; $('announcePhoto').value=''; showAnnouncePreview(); toast('Photo cleared.'); }
   catch(e){ toast(e.message); }
 };
 
@@ -232,6 +277,7 @@ async function loadStats(){
        ['Coins in Wallets',s.totalCoinsInWallets],['Rounds Today',s.roundsToday],
        ['Total Bets',s.totalBets],['Total Bet Amount',s.totalBetAmount],
        ['Bet Amount Today',s.betAmountToday],['Pending Requests',s.pendingRequests],
+       ['Membership Requests',s.pendingMembershipRequests||0],['Active Members',s.activeMembers||0],
        ['Unread Messages',s.unreadMessages],['Suspended',s.suspendedUsers],
        ['Game', s.gamePaused ? 'PAUSED' : 'LIVE']]
       .map(x=>'<div class="stat"><b>'+x[1]+'</b><span>'+x[0]+'</span></div>').join('');
@@ -243,6 +289,9 @@ async function loadStats(){
       '<div><span>Last Results</span><strong>'+s.lastResults.map(r=>r.result).join(', ')+'</strong></div>';
     const rb = $('reqBadge'), cb = $('chatBadge');
     rb.textContent = s.pendingRequests; rb.classList.toggle('hidden', !s.pendingRequests);
+    const mb = $('memBadge');
+    mb.textContent = s.pendingMembershipRequests || 0;
+    mb.classList.toggle('hidden', !s.pendingMembershipRequests);
     cb.textContent = s.unreadMessages; cb.classList.toggle('hidden', !s.unreadMessages);
     const ch = await api('/api/admin/charts');
     drawChart('chartBets', ch.days, 'bets', '#521C32');
@@ -256,7 +305,7 @@ async function loadUsers(){
     const d = await api('/api/admin/users?q=' + q + '&sort=' + $('userSort').value);
     $('userList').innerHTML = d.users.length ? d.users.map(u =>
       '<div style="cursor:pointer" title="Tap to open wallet" onclick="if(event.target.tagName!==\'BUTTON\')userDetail(\''+u.id+'\')"><span><strong>'+esc(u.username)+'</strong> ('+u.id+')<br>'+
-      '<span class="muted">'+(u.contact ? esc(u.contact)+' &middot; ' : '')+u.balance+' T Coins &middot; '+u.status+' &middot; Rounds '+u.totalRounds+
+      '<span class="muted">'+(u.contact ? esc(u.contact)+' &middot; ' : '')+u.balance+' T Coins &middot; '+u.status+(u.membership?' &middot; \u265B '+u.membership.level+' ('+u.membership.daysLeft+' days left)':'')+' &middot; Rounds '+u.totalRounds+
       ' &middot; Wins '+u.totalWins+' &middot; Joined '+new Date(u.createdAt).toLocaleDateString()+'</span></span>'+
       '<span style="display:flex;gap:6px;flex-wrap:wrap">'+
       '<button class="small ghost" onclick="userDetail(\''+u.id+'\')">Open Wallet</button>'+
@@ -281,6 +330,7 @@ window.userDetail = async (userId) => {
       '<div><span>Mobile / Email</span><strong>'+esc(u.contact || u.username)+'</strong></div>'+
       '<div><span>Password</span><strong>hidden (secure)</strong></div>'+
       '<div><span>Wallet Balance</span><strong>'+u.balance+' T Coins</strong></div>'+
+      '<div><span>Membership</span><strong>'+(u.membership ? '\u265B '+u.membership.level+' &middot; '+u.membership.daysLeft+' days left &middot; claimed '+u.membership.totalClaimed+'/'+u.membership.total : 'None')+'</strong></div>'+
       '<div><span>Status</span><strong>'+u.status+'</strong></div>'+
       '<div><span>Joined</span><strong>'+new Date(u.createdAt).toLocaleString()+'</strong></div>';
     $('udStats').innerHTML =
@@ -346,6 +396,49 @@ window.reqAction = async (requestId, approve) => {
     toast(approve ? 'Approved. Coins added.' : 'Rejected.'); loadRequests(); loadStats();
   } catch(e){ toast(e.message); }
 };
+
+async function loadMemberships(){
+  try {
+    const d = await api('/api/admin/memberships');
+    $('memReqList').innerHTML = d.requests.length ? d.requests.map(r =>
+      '<div><span><strong>'+esc(r.username)+'</strong> ('+r.userId+') wants <span class="pill '+(r.level==='VVIP 599'?'vvip':'vip')+'">\u265B '+r.level+'</span> '+
+      '<span class="pill '+(r.status==='PENDING'?'pend':r.status==='APPROVED'?'ok':'no')+'">'+r.status+'</span><br>'+
+      '<span class="muted">'+r.id+' &middot; '+when(r.at)+(r.note?' &middot; Note: '+esc(r.note):'')+'</span></span>'+
+      (r.status==='PENDING'
+        ? '<span style="display:flex;gap:6px"><button class="small green" onclick="memReqAction(\''+r.id+'\',true)">Approve</button>'+
+          '<button class="small red" onclick="memReqAction(\''+r.id+'\',false)">Reject</button></span>' : '')+
+      '</div>').join('')
+      : '<div><span class="muted">No membership requests yet.</span></div>';
+    $('memList').innerHTML = d.members.length ? d.members.map(m =>
+      '<div><span><strong>'+esc(m.username)+'</strong> ('+m.id+') <span class="pill '+(m.membership.tier==='vvip'?'vvip':'vip')+'">\u265B '+m.membership.level+'</span><br>'+
+      '<span class="muted">'+m.membership.daysLeft+' days left &middot; claimed '+m.membership.totalClaimed+'/'+m.membership.total+
+      ' &middot; today '+(m.membership.claimedToday?'claimed':'not claimed')+' &middot; balance '+m.balance+' T Coins</span></span>'+
+      '<button class="small ghost" onclick="memRemove(\''+m.id+'\')">Remove</button></div>').join('')
+      : '<div><span class="muted">No active members yet.</span></div>';
+  } catch(e){ toast(e.message); }
+}
+window.memReqAction = async (requestId, approve) => {
+  const note = prompt(approve ? 'Note for user (optional):' : 'Reason / note for user (optional):', '') || '';
+  try { await post('/api/admin/membership-request-action', {requestId, approve, note});
+    toast(approve ? 'Membership approved.' : 'Request rejected.');
+    loadMemberships(); loadStats(); loadUsers();
+  } catch(e){ toast(e.message); }
+};
+window.memRemove = async (userId) => {
+  if(!confirm('Remove this user\'s membership?')) return;
+  try { await post('/api/admin/membership', {userId, level:''});
+    toast('Membership removed.'); loadMemberships(); loadStats(); loadUsers();
+    if(detailUserId===userId) userDetail(userId);
+  } catch(e){ toast(e.message); }
+};
+$('udMemberGive').onclick = async () => {
+  if(!detailUserId) return;
+  try { await post('/api/admin/membership', {userId:detailUserId, level:$('udMemberLevel').value});
+    toast($('udMemberLevel').value + ' membership given.');
+    userDetail(detailUserId); loadMemberships(); loadStats(); loadUsers();
+  } catch(e){ toast(e.message); }
+};
+$('udMemberRemove').onclick = () => { if(detailUserId) memRemove(detailUserId); };
 
 async function loadThreads(){
   try {

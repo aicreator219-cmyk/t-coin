@@ -57,6 +57,27 @@ nav .ic{display:block;font-size:20px;margin-bottom:2px}
 .auth{padding:26px 20px}
 .auth h1{font-size:34px;color:var(--maroon);letter-spacing:2px;text-align:center;margin:26px 0 4px}
 .link{background:none;color:var(--maroon2);font-size:14px;width:100%;padding:10px}
+/* membership themes */
+.member-badge{display:none;background:linear-gradient(135deg,#f6d365,#b8860b);color:#3a2a00;font-weight:800;font-size:12px;padding:3px 10px;border-radius:20px;margin-left:8px;vertical-align:middle;animation:crownShine 1.6s ease-in-out infinite}
+body.vip .member-badge,body.vvip .member-badge{display:inline-block}
+body.vvip .member-badge{background:linear-gradient(135deg,#b8f1ff,#7dd3fc,#e0f7ff);color:#06324a}
+@keyframes crownShine{0%,100%{filter:brightness(1)}50%{filter:brightness(1.25)}}
+body.vip{--maroon:#8a6d00;--maroon2:#b8860b;--sand:#fdf6e0}
+body.vip header{background:linear-gradient(135deg,#6b5200,#b8860b,#f6d365);color:#2e2200}
+body.vip .balance-card{border:2px solid #e3b505;box-shadow:0 8px 24px rgba(184,134,11,.35)}
+body.vip .btn{background:linear-gradient(135deg,#b8860b,#e3b505);color:#2e2200}
+body.vvip{--maroon:#0369a1;--maroon2:#0284c7;--sand:#eef8ff}
+body.vvip header{background:linear-gradient(135deg,#0c4a6e,#0284c7,#7dd3fc)}
+body.vvip .balance-card{border:2px solid #38bdf8;box-shadow:0 8px 24px rgba(2,132,199,.35)}
+body.vvip .btn{background:linear-gradient(135deg,#0284c7,#38bdf8)}
+body.vip .btn::after,body.vip .big-btn::after,body.vip .small-btn::after{content:' \265B';animation:crownShine 1.6s ease-in-out infinite}
+body.vvip .btn::after,body.vvip .big-btn::after,body.vvip .small-btn::after{content:' \265B';animation:crownShine 1.2s ease-in-out infinite}
+body.vip nav button.on{color:#8a6d00}body.vvip nav button.on{color:#0369a1}
+.lb-vip{color:#8a6d00;font-weight:800}.lb-vvip{color:#0284c7;font-weight:800}
+.plan-gold{border:2px solid #e3b505;background:linear-gradient(160deg,#fffbe8,#fdf0c0)}
+.plan-diamond{border:2px solid #38bdf8;background:linear-gradient(160deg,#f0faff,#d9f2ff)}
+.plan-gold h2{color:#8a6d00}.plan-diamond h2{color:#0369a1}
+.admin-note img{max-width:100%;border-radius:10px;display:block;margin-bottom:8px}
 .admin-note{background:#FFF4E5;border:1.5px solid #F0C27B;color:#6b4a12;border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
 </style>
 </head>
@@ -77,7 +98,7 @@ nav .ic{display:block;font-size:20px;margin-bottom:2px}
 <!-- APP -->
 <div id="appView" class="hidden">
   <header>
-    <div class="brand">T COIN</div>
+    <div class="brand">T COIN<span class="member-badge" id="memberBadge"></span></div>
     <div class="sub"><span id="headUser"></span> &middot; <span id="headId"></span> &middot; Level <span id="headLevel"></span></div>
   </header>
   <div class="balance-card">
@@ -126,6 +147,28 @@ nav .ic{display:block;font-size:20px;margin-bottom:2px}
     </div>
   </main>
 
+  <!-- MEMBERSHIP -->
+  <main id="page-membership" class="hidden">
+    <div class="card" id="memberStatusCard">
+      <h2>My Membership</h2>
+      <div class="list" id="memberStatus"></div>
+      <button class="btn hidden" id="claimMember" style="margin-top:12px">Claim Today's T Coins</button>
+    </div>
+    <div class="card plan-gold">
+      <h2>&#9819; VIP 299</h2>
+      <p class="muted">Gold theme, king crown on your ID and buttons, gold name on the leaderboard.</p>
+      <p style="margin:10px 0"><strong>600 T Coins</strong> total &middot; claim <strong>20 T Coins daily</strong> for 30 days.</p>
+      <button class="btn" data-member-request="VIP 299">Request VIP 299</button>
+    </div>
+    <div class="card plan-diamond">
+      <h2>&#9819; VVIP 599</h2>
+      <p class="muted">Diamond theme, diamond crown and shine animation, diamond name on the leaderboard.</p>
+      <p style="margin:10px 0"><strong>1200 T Coins</strong> total &middot; claim <strong>40 T Coins daily</strong> for 30 days.</p>
+      <button class="btn" data-member-request="VVIP 599">Request VVIP 599</button>
+    </div>
+    <p class="center muted" style="margin:0 16px">Send a request and chat with admin. Membership starts after admin approves it.</p>
+  </main>
+
   <!-- WALLET -->
   <main id="page-wallet" class="hidden">
     <div class="card">
@@ -159,7 +202,7 @@ nav .ic{display:block;font-size:20px;margin-bottom:2px}
 
   <nav id="bottomNav">
     <button data-page="home" class="on"><span class="ic">&#8962;</span>Home</button>
-    <button data-page="home"><span class="ic">&#9824;</span>Game</button>
+    <button data-page="membership"><span class="ic">&#9819;</span>Membership</button>
     <button data-page="wallet"><span class="ic">&#128179;</span>Wallet</button>
     <button data-page="history"><span class="ic">&#128220;</span>History</button>
     <button data-page="profile"><span class="ic">&#128100;</span>Profile</button>
@@ -178,6 +221,7 @@ nav .ic{display:block;font-size:20px;margin-bottom:2px}
 <!-- CHAT SHEET -->
 <div class="modal" id="chatModal"><div class="sheet">
   <h2>Support Chat</h2>
+  <div class="admin-note hidden" id="adminNoteChat"></div>
   <div class="chat" id="chatBox"></div>
   <div class="row" style="margin-top:10px">
     <input id="chatText" placeholder="Write a message..." style="margin:0">
@@ -233,6 +277,21 @@ function renderMe(){
   $('headUser').textContent = me.username; $('headId').textContent = me.id;
   $('headLevel').textContent = me.level; $('balance').textContent = me.balance;
   $('streak').textContent = me.winStreak;
+  const mem = me.membership || null;
+  document.body.classList.toggle('vip', !!mem && mem.tier === 'vip');
+  document.body.classList.toggle('vvip', !!mem && mem.tier === 'vvip');
+  $('memberBadge').textContent = mem ? '\u265B ' + mem.level : '';
+  $('memberStatus').innerHTML = mem
+    ? '<div><span>Membership</span><strong>\u265B ' + mem.level + '</strong></div>' +
+      '<div><span>Days Left</span><strong>' + mem.daysLeft + ' days</strong></div>' +
+      '<div><span>Daily Claim</span><strong>' + mem.daily + ' T Coins</strong></div>' +
+      '<div><span>Total Claimed</span><strong>' + mem.totalClaimed + ' / ' + mem.total + ' T Coins</strong></div>' +
+      '<div><span>Today\'s Claim</span><strong>' + (mem.claimedToday ? 'Claimed' : 'Not claimed yet') + '</strong></div>'
+    : '<div><span class="muted">No active membership. Request VIP 299 or VVIP 599 below.</span></div>';
+  const cb = $('claimMember');
+  cb.classList.toggle('hidden', !mem);
+  cb.disabled = !mem || !mem.claimableToday;
+  cb.textContent = mem ? (mem.claimedToday ? "Today's Coins Claimed" : 'Claim ' + mem.daily + " T Coins for Today") : '';
   $('dayBar').style.width = Math.min(100, me.playStreakDays/5*100) + '%';
   $('dayText').textContent = 'Progress: ' + Math.min(5,me.playStreakDays) + '/5 days';
   $('claimDay').disabled = !me.fiveDayBonusClaimable;
@@ -247,6 +306,7 @@ function renderMe(){
     '<div><span>Balance</span><strong>'+me.balance+' T Coins</strong></div>'+
     '<div><span>Total Rounds</span><strong>'+me.totalRounds+'</strong></div>'+
     '<div><span>Total Wins</span><strong>'+me.totalWins+'</strong></div>'+
+    '<div><span>Membership</span><strong>'+(me.membership ? '\u265B '+me.membership.level+' ('+me.membership.daysLeft+' days left)' : 'None')+'</strong></div>'+
     '<div><span>Account Status</span><strong>'+me.status+'</strong></div>'+
     '<div><span>Joined</span><strong>'+new Date(me.createdAt).toLocaleDateString()+'</strong></div>';
 }
@@ -324,7 +384,7 @@ async function refreshLists(){
       '</div>').join('') : '<div><span class="muted">No games played yet.</span></div>';
     const lb = await api('/api/leaderboard');
     $('leaderboard').innerHTML = lb.leaderboard.length ? lb.leaderboard.map(r =>
-      '<div><span>#'+r.rank+' '+r.username+'</span><strong>'+r.balance+' T Coins</strong></div>').join('')
+      '<div><span class="'+(r.tier==='vip'?'lb-vip':r.tier==='vvip'?'lb-vvip':'')+'">#'+r.rank+' '+(r.membership?'\u265B ':'')+r.username+(r.membership?' ('+r.membership+')':'')+'</span><strong>'+r.balance+' T Coins</strong></div>').join('')
       : '<div><span class="muted">No players yet.</span></div>';
   } catch(e){}
 }
@@ -334,10 +394,13 @@ async function loadAnnouncement(){
   try {
     const d = await api('/api/announcement');
     const msg = (d.message || '').trim();
-    [$('adminNote'), $('adminNoteModal')].forEach(el => {
+    const photo = d.photo || '';
+    [$('adminNote'), $('adminNoteModal'), $('adminNoteChat')].forEach(el => {
       if(!el) return;
-      el.textContent = msg;
-      el.classList.toggle('hidden', !msg);
+      el.innerHTML = '';
+      if(photo){ const img = document.createElement('img'); img.src = photo; img.alt = ''; el.appendChild(img); }
+      if(msg){ const sp = document.createElement('span'); sp.textContent = msg; el.appendChild(sp); }
+      el.classList.toggle('hidden', !msg && !photo);
     });
   } catch(e){}
 }
@@ -353,6 +416,7 @@ $('addSubmit').onclick = async () => {
   } catch(e){ toast(e.message); }
 };
 async function openChat(prefill){
+  loadAnnouncement();
   $('chatModal').classList.add('open');
   if(prefill) $('chatText').value = prefill;
   loadChat();
@@ -374,14 +438,31 @@ $('chatSend').onclick = async () => {
 document.querySelectorAll('[data-close]').forEach(b =>
   b.onclick = () => b.closest('.modal').classList.remove('open'));
 
+/* membership */
+document.querySelectorAll('[data-member-request]').forEach(b => b.onclick = async () => {
+  try {
+    await post('/api/membership/request', {level: b.dataset.memberRequest});
+    toast(b.dataset.memberRequest + ' request sent. Chat with admin now.');
+    openChat('');
+  } catch(e){ toast(e.message); }
+});
+$('claimMember').onclick = async () => {
+  try {
+    const d = await post('/api/membership/claim');
+    toast('+' + d.amount + ' T Coins claimed.');
+    refreshMe(); refreshLists();
+  } catch(e){ toast(e.message); }
+};
+
 /* bottom nav */
 document.querySelectorAll('#bottomNav button').forEach(b => {
   b.onclick = () => {
     document.querySelectorAll('#bottomNav button').forEach(x=>x.classList.remove('on'));
     b.classList.add('on');
-    ['home','wallet','history','profile'].forEach(p =>
+    ['home','membership','wallet','history','profile'].forEach(p =>
       $('page-'+p).classList.toggle('hidden', p !== b.dataset.page));
     if(b.dataset.page !== 'home') refreshLists();
+    if(b.dataset.page === 'membership') refreshMe();
     window.scrollTo(0,0);
   };
 });

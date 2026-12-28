@@ -35,11 +35,13 @@ function normalizeDb() {
   if (!db || typeof db !== 'object') {
     db = { secret: crypto.randomBytes(32).toString('hex'), nextUser: 1001,
       users: [], transactions: [], requests: [], messages: [],
-      predictions: [], sessions: {}, adminSessions: {}, announcement: '', adminLog: [], gamePaused: false };
+      predictions: [], sessions: {}, adminSessions: {}, announcement: '', announcementPhoto: '',
+      membershipRequests: [], adminLog: [], gamePaused: false };
   }
-  for (const k of ['users','transactions','requests','messages','predictions']) db[k] = db[k] || [];
+  for (const k of ['users','transactions','requests','messages','predictions','membershipRequests']) db[k] = db[k] || [];
   db.sessions = db.sessions || {}; db.adminSessions = db.adminSessions || {};
   if (typeof db.announcement !== 'string') db.announcement = '';
+  if (typeof db.announcementPhoto !== 'string') db.announcementPhoto = '';
   db.adminLog = db.adminLog || [];
   if (typeof db.gamePaused !== 'boolean') db.gamePaused = false;
   if (!db.secret) db.secret = crypto.randomBytes(32).toString('hex');
@@ -90,8 +92,9 @@ async function supabaseSaveNow() {
 }
 let saveTimer = null;
 function saveDb() {
-  clearTimeout(saveTimer);
+  if (saveTimer) return; // already scheduled; it saves the latest db when it fires
   saveTimer = setTimeout(() => {
+    saveTimer = null;
     try { fs.writeFileSync(DATA_FILE, JSON.stringify(db)); } catch (e) { console.error('save failed', e); }
     if (USE_SUPABASE) { supaDirty = true; supabaseSaveNow(); }
   }, 50);
@@ -160,7 +163,7 @@ function sendJson(res, code, obj, extraHeaders) {
 function readBody(req) {
   return new Promise(resolve => {
     let data = '';
-    req.on('data', c => { data += c; if (data.length > 1e6) req.destroy(); });
+    req.on('data', c => { data += c; if (data.length > 1500000) req.destroy(); });
     req.on('end', () => { try { resolve(JSON.parse(data || '{}')); } catch (e) { resolve({}); } });
     req.on('error', () => resolve({}));
   });
@@ -276,13 +279,37 @@ function markPlayed(user) {
   if (!user.playDays.includes(today)) user.playDays.push(today);
   if (user.playDays.length > 60) user.playDays = user.playDays.slice(-60);
 }
+/* ---------- membership (levels only, granted by admin; no payment) ---------- */
+const MEMBERSHIP_PLANS = {
+  'VIP 299':  { level: 'VIP 299',  tier: 'vip',  daily: 20, total: 600,  days: 30 },
+  'VVIP 599': { level: 'VVIP 599', tier: 'vvip', daily: 40, total: 1200, days: 30 }
+};
+function membershipInfo(u) {
+  const m = u && u.membership;
+  if (!m || !MEMBERSHIP_PLANS[m.level]) return null;
+  if (now() >= m.expiresAt) return null; // expired: UI back to normal
+  const today = istDate();
+  const claimedToday = (m.claimDates || []).includes(today);
+  return { level: m.level, tier: MEMBERSHIP_PLANS[m.level].tier,
+    daily: m.daily, total: m.total, totalClaimed: m.totalClaimed || 0,
+    startedAt: m.startedAt, expiresAt: m.expiresAt,
+    daysLeft: Math.max(0, Math.min(m.days || 30, Math.ceil((m.expiresAt - now()) / 86400000))),
+    claimedToday, claimableToday: !claimedToday && (m.totalClaimed || 0) < m.total };
+}
+function grantMembership(u, level) {
+  const plan = MEMBERSHIP_PLANS[level];
+  u.membership = { level: plan.level, daily: plan.daily, total: plan.total, days: plan.days,
+    startedAt: now(), expiresAt: now() + plan.days * 86400000,
+    totalClaimed: 0, claimDates: [], lastClaimDate: null };
+  return membershipInfo(u);
+}
 function publicUser(u) {
   const streak = playStreak(u);
   return { id: u.id, username: u.username, contact: u.contact || '', balance: u.balance, status: u.status,
     createdAt: u.createdAt, totalRounds: u.totalRounds || 0, totalWins: u.totalWins || 0,
     winStreak: u.winStreak || 0, bestStreak: u.bestStreak || 0,
     level: Math.floor((u.xp || 0) / 200) + 1, xp: u.xp || 0,
-    playStreakDays: streak,
+    playStreakDays: streak, membership: membershipInfo(u),
     fiveDayBonusClaimable: streak >= 5 && u.lastFiveDayClaim !== istDate() && (u.fiveDayClaimedStreak || 0) < streak };
 }
 
@@ -387,11 +414,52 @@ async function api(req, res, url) {
     return sendJson(res, 200, { ok: true, balance: user.balance });
   }
   if (p === '/api/announcement') {
-    return sendJson(res, 200, { message: db.announcement || '' });
+    return sendJson(res, 200, { message: db.announcement || '', photo: db.announcementPhoto || '' });
+  }
+  if (p === '/api/membership') {
+    if (needUser()) return;
+    return sendJson(res, 200, { membership: membershipInfo(user),
+      plans: Object.values(MEMBERSHIP_PLANS),
+      pendingRequest: db.membershipRequests.find(r => r.userId === user.id && r.status === 'PENDING') || null,
+      requests: db.membershipRequests.filter(r => r.userId === user.id).slice(0, 20) });
+  }
+  if (p === '/api/membership/request' && req.method === 'POST') {
+    if (needUser()) return;
+    const plan = MEMBERSHIP_PLANS[String(body.level || '')];
+    if (!plan) return sendJson(res, 400, { error: 'Choose VIP 299 or VVIP 599.' });
+    const active = membershipInfo(user);
+    if (active && active.level === plan.level)
+      return sendJson(res, 400, { error: 'You already have ' + plan.level + ' membership.' });
+    if (active && active.level === 'VVIP 599')
+      return sendJson(res, 400, { error: 'You already have VVIP 599 membership.' });
+    if (db.membershipRequests.some(r => r.userId === user.id && r.level === plan.level && r.status === 'PENDING'))
+      return sendJson(res, 400, { error: 'Your ' + plan.level + ' request is already pending with admin.' });
+    const r = { id: uid('MEM'), userId: user.id, username: user.username, level: plan.level,
+      status: 'PENDING', at: now(), note: '' };
+    db.membershipRequests.unshift(r);
+    db.messages.push({ id: uid('M'), userId: user.id, from: 'user', at: now(), readByAdmin: false,
+      text: 'Membership request ' + r.id + ': I would like ' + plan.level + ' membership.' });
+    saveDb();
+    return sendJson(res, 200, { ok: true, request: r });
+  }
+  if (p === '/api/membership/claim' && req.method === 'POST') {
+    if (needUser()) return;
+    const info = membershipInfo(user);
+    if (!info) return sendJson(res, 400, { error: 'You do not have an active membership.' });
+    if (info.claimedToday) return sendJson(res, 400, { error: 'Today\'s membership coins are already claimed. Come back tomorrow.' });
+    if (info.totalClaimed >= info.total) return sendJson(res, 400, { error: 'All membership coins are already claimed.' });
+    const amount = Math.min(info.daily, info.total - info.totalClaimed);
+    user.membership.claimDates = user.membership.claimDates || [];
+    user.membership.claimDates.push(istDate());
+    user.membership.lastClaimDate = istDate();
+    user.membership.totalClaimed = (user.membership.totalClaimed || 0) + amount;
+    credit(user, amount, 'MEMBERSHIP_CLAIM', info.level + ' daily claim');
+    saveDb();
+    return sendJson(res, 200, { ok: true, amount, balance: user.balance, membership: membershipInfo(user) });
   }
   if (p === '/api/leaderboard') {
     const top = [...db.users].sort((a, b) => b.balance - a.balance).slice(0, 20)
-      .map((u, i) => ({ rank: i + 1, username: u.username, balance: u.balance, totalWins: u.totalWins || 0 }));
+      .map((u, i) => { const m = membershipInfo(u); return { rank: i + 1, username: u.username, balance: u.balance, totalWins: u.totalWins || 0, membership: m ? m.level : null, tier: m ? m.tier : null }; });
     return sendJson(res, 200, { leaderboard: top });
   }
   if (p === '/api/request' && req.method === 'POST') {
@@ -439,13 +507,72 @@ async function api(req, res, url) {
   if (p.startsWith('/api/admin/')) {
     if (needAdmin()) return;
     if (p === '/api/admin/announcement' && req.method === 'GET') {
-      return sendJson(res, 200, { message: db.announcement || '' });
+      return sendJson(res, 200, { message: db.announcement || '', photo: db.announcementPhoto || '' });
     }
     if (p === '/api/admin/announcement' && req.method === 'POST') {
-      db.announcement = String(body.message || '').trim().slice(0, 500);
-      logAdmin('ANNOUNCEMENT', db.announcement ? 'Message set: ' + db.announcement : 'Message cleared');
+      if ('photo' in body) {
+        const photo = String(body.photo || '');
+        if (photo) {
+          const m = photo.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=\s]+)$/);
+          if (!m) return sendJson(res, 400, { error: 'Photo must be a PNG, JPG, WEBP or GIF image.' });
+          if (Math.floor(m[2].replace(/\s/g, '').length * 3 / 4) > 500 * 1024)
+            return sendJson(res, 400, { error: 'Photo is too big. Please choose a photo under 500 KB.' });
+        }
+        db.announcementPhoto = photo;
+      }
+      if ('message' in body) db.announcement = String(body.message || '').trim().slice(0, 500);
+      logAdmin('ANNOUNCEMENT', 'Message ' + (db.announcement ? 'set' : 'cleared') +
+        ', photo ' + (db.announcementPhoto ? 'set' : 'cleared'));
       saveDb();
-      return sendJson(res, 200, { ok: true, message: db.announcement });
+      return sendJson(res, 200, { ok: true, message: db.announcement, photo: db.announcementPhoto });
+    }
+    if (p === '/api/admin/memberships') {
+      const members = db.users.filter(u => membershipInfo(u)).map(u => ({
+        id: u.id, username: u.username, contact: u.contact || '', balance: u.balance,
+        membership: membershipInfo(u) }));
+      return sendJson(res, 200, { requests: db.membershipRequests.slice(0, 100), members });
+    }
+    if (p === '/api/admin/membership-request-action' && req.method === 'POST') {
+      const r = db.membershipRequests.find(x => x.id === body.requestId);
+      if (!r || r.status !== 'PENDING') return sendJson(res, 400, { error: 'Request not pending.' });
+      const u = db.users.find(x => x.id === r.userId);
+      r.note = String(body.note || '').slice(0, 200);
+      if (body.approve) {
+        r.status = 'APPROVED';
+        if (u) grantMembership(u, r.level);
+        db.messages.push({ id: uid('M'), userId: r.userId, from: 'admin', at: now(),
+          text: 'Your ' + r.level + ' membership request ' + r.id + ' is approved. Open the Membership page to claim your daily T Coins.' });
+      } else {
+        r.status = 'REJECTED';
+        db.messages.push({ id: uid('M'), userId: r.userId, from: 'admin', at: now(),
+          text: 'Your ' + r.level + ' membership request ' + r.id + ' was not approved. Please chat with us for help.' });
+      }
+      if (r.note) db.messages.push({ id: uid('M'), userId: r.userId, from: 'admin', at: now(), text: 'Note: ' + r.note });
+      logAdmin(body.approve ? 'MEMBERSHIP_APPROVE' : 'MEMBERSHIP_REJECT',
+        r.username + ' (' + r.userId + ') ' + r.level + (r.note ? ' - ' + r.note : ''));
+      saveDb();
+      return sendJson(res, 200, { ok: true, status: r.status });
+    }
+    if (p === '/api/admin/membership' && req.method === 'POST') {
+      const u = db.users.find(x => x.id === body.userId);
+      if (!u) return sendJson(res, 404, { error: 'User not found.' });
+      const level = String(body.level || '');
+      if (!level) {
+        const old = membershipInfo(u);
+        delete u.membership;
+        db.messages.push({ id: uid('M'), userId: u.id, from: 'admin', at: now(),
+          text: 'Your membership has been removed by admin.' });
+        logAdmin('MEMBERSHIP_REMOVE', u.username + ' (' + u.id + ')' + (old ? ' was ' + old.level : ''));
+        saveDb();
+        return sendJson(res, 200, { ok: true, membership: null });
+      }
+      if (!MEMBERSHIP_PLANS[level]) return sendJson(res, 400, { error: 'Choose VIP 299 or VVIP 599.' });
+      const info = grantMembership(u, level);
+      db.messages.push({ id: uid('M'), userId: u.id, from: 'admin', at: now(),
+        text: 'Admin has given you ' + level + ' membership. Open the Membership page to claim your daily T Coins.' });
+      logAdmin('MEMBERSHIP_GIVE', u.username + ' (' + u.id + ') ' + level);
+      saveDb();
+      return sendJson(res, 200, { ok: true, membership: info });
     }
     if (p === '/api/admin/stats') {
       const r = roundInfo();
@@ -467,6 +594,8 @@ async function api(req, res, url) {
         suspendedUsers: db.users.filter(u => u.status === 'SUSPENDED').length,
         coinsInCirculation: db.users.reduce((s, u) => s + u.balance, 0),
         pendingRequests: db.requests.filter(x => x.status === 'PENDING').length,
+        pendingMembershipRequests: db.membershipRequests.filter(x => x.status === 'PENDING').length,
+        activeMembers: db.users.filter(u => membershipInfo(u)).length,
         unreadMessages: db.messages.filter(m => m.from === 'user' && !m.readByAdmin).length,
         totalBets: db.predictions.length,
         currentRound: publicRound(),
@@ -594,8 +723,9 @@ async function api(req, res, url) {
     }
     if (p === '/api/admin/leaderboard') {
       const top = [...db.users].sort((a, b) => b.balance - a.balance).slice(0, 20)
-        .map((u, i) => ({ rank: i + 1, id: u.id, username: u.username, contact: u.contact || '', balance: u.balance,
-          totalWins: u.totalWins || 0, totalRounds: u.totalRounds || 0, status: u.status }));
+        .map((u, i) => { const m = membershipInfo(u); return { rank: i + 1, id: u.id, username: u.username, contact: u.contact || '', balance: u.balance,
+          totalWins: u.totalWins || 0, totalRounds: u.totalRounds || 0, status: u.status,
+          membership: m ? m.level : null, tier: m ? m.tier : null }; });
       return sendJson(res, 200, { leaderboard: top });
     }
     if (p === '/api/admin/log') return sendJson(res, 200, { log: db.adminLog.slice(0, 100) });
