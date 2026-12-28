@@ -144,7 +144,7 @@ canvas{width:100%;height:auto;display:block}
         <button class="green" id="udCredit">Send Coins</button>
         <button class="red" id="udDeduct">Deduct Coins</button>
       </div>
-      <h3>Recent Bets</h3><div class="list" id="udBets"></div><h3>Aviator Bets</h3><div class="list" id="udAviatorBets"></div>
+      <h3>Recent Bets</h3><div class="list" id="udBets"></div>
       <h3>Recent Transactions</h3><div class="list" id="udTx"></div>
     </div>
   </section>
@@ -213,11 +213,6 @@ canvas{width:100%;height:auto;display:block}
       <div id="gameToggles"></div>
     </div>
     <div class="card"><h2>BIG &amp; SMALL Round History</h2><div class="list" id="roundList"></div></div>
-    <div class="card"><h2>Aviator Multiplayer Monitor</h2>
-      <p class="muted">Live round, T-Coin stakes and payouts. Admin can switch Aviator ON/OFF above; crash multiplier is server-generated and cannot be edited.</p>
-      <div class="stats" id="aviatorAdminStats"></div>
-      <div class="list" id="aviatorAdminRounds"></div>
-    </div>
   </section>
 
   <section id="tab-more" class="hidden">
@@ -463,11 +458,6 @@ window.userDetail = async (userId) => {
       '<span class="muted">'+when(b.at)+'</span></span>'+
       '<strong>'+(!b.settled ? 'Pending' : b.won ? '<span style="color:var(--green)">Won +'+b.payout+'</span>' : '<span style="color:var(--red)">Lost</span>')+'</strong></div>').join('')
       : '<div><span class="muted">No bets yet.</span></div>';
-    $('udAviatorBets').innerHTML = (d.aviatorBets || []).length ? d.aviatorBets.map(b =>
-      '<div><span><strong>Aviator Round #'+b.roundId+'</strong> · '+b.amount+' T Coins<br><span class="muted">'+
-      (b.status==='cashed' ? 'Cash Out '+Number(b.cashoutMultiplier||1).toFixed(2)+'x' : b.status==='lost' ? 'Crashed' : 'Active')+
-      ' · '+when(b.at)+'</span></span><strong>'+(b.status==='cashed' ? '+'+b.payout+' T Coins' : b.status==='lost' ? 'Lost' : 'LIVE')+'</strong></div>').join('')
-      : '<div><span class="muted">No Aviator bets yet.</span></div>';
     $('udTx').innerHTML = d.transactions.length ? d.transactions.map(t =>
       '<div><span>'+esc(t.description)+'<br><span class="muted">'+t.type+' &middot; '+when(t.at)+'</span></span>'+
       '<strong style="color:'+(t.amount>=0?'var(--green)':'var(--red)')+'">'+(t.amount>0?'+':'')+t.amount+'</strong></div>').join('')
@@ -717,10 +707,9 @@ const GAME_LIST = [
   {key:'bigsmall', name:'BIG & SMALL', sub:'50/50 round game, win 2x'},
   {key:'coinflip', name:'Coin Flip', sub:'HEAD / TAIL, win 2x'},
   {key:'dice', name:'Dice Roll', sub:'Number 1-3, win 3x'},
-  {key:'numberguess', name:'Number Guess', sub:'Number 1-10 round game, win 10x'},
-  {key:'aviator', name:'Aviator Multiplayer', sub:'Crash multiplier · T-Coin betting · Cash Out before crash'}
+  {key:'numberguess', name:'Number Guess', sub:'Number 1-10 round game, win 10x'}
 ];
-let gamesOn = {bigsmall:true, coinflip:true, dice:true, numberguess:true, aviator:false};
+let gamesOn = {bigsmall:true, coinflip:true, dice:true, numberguess:true};
 let gameStatsData = {};
 function renderPause(){ /* BIG & SMALL on/off now lives in the Games list below */ }
 function renderGameToggles(){
@@ -756,18 +745,6 @@ async function loadGame(){
     const gd = await api('/api/admin/games');
     gamesOn = gd.games; gameStatsData = gd.stats || {};
     renderGameToggles();
-    const av = await api('/api/admin/aviator');
-    const ar = av.state.round;
-    $('aviatorAdminStats').innerHTML = [
-      ['Status', ar.phase.toUpperCase()], ['Round', '#'+ar.id],
-      ['Players', av.state.players], ['T-Coin Bet', av.state.totalBet],
-      ['Total Entered', av.stats.entered], ['Total Paid Out', av.stats.paidOut],
-      ['Total Bets', av.stats.plays], ['Rounds', av.stats.rounds]
-    ].map(x=>'<div class="stat"><b>'+x[1]+'</b><span>'+x[0]+'</span></div>').join('');
-    $('aviatorAdminRounds').innerHTML = av.recentRounds.length ? av.recentRounds.map(r =>
-      '<div><span><strong>Aviator Round #'+r.id+'</strong><br><span class="muted">'+r.bets+' bets · '+r.entered+' T-Coin entered</span></span>'+
-      '<strong>'+r.status+'<br><span class="muted">'+r.paidOut+' paid out</span></strong></div>').join('')
-      : '<div><span class="muted">No Aviator rounds yet.</span></div>';
     const d = await api('/api/admin/rounds');
     gamePaused = !!d.gamePaused; renderPause();
     $('roundList').innerHTML = d.rounds.map(r =>
