@@ -33,6 +33,8 @@ button.green{background:var(--green)}button.red{background:var(--red)}
 .msg.me{align-self:flex-end;background:var(--maroon);color:#fff}
 .msg.them{align-self:flex-start;background:var(--grey)}
 .hidden{display:none!important}
+.msg .chat-photo{display:block;width:180px;max-width:100%;border-radius:12px;cursor:pointer;margin-bottom:4px}
+.photo-expired{font-style:italic;opacity:.75;font-size:13px}
 .toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--maroon);color:#fff;padding:11px 20px;border-radius:30px;font-size:14px;font-weight:600;display:none;z-index:50;max-width:92vw;text-align:center}
 .small{padding:7px 12px;font-size:13px}
 textarea{min-height:84px;resize:vertical}
@@ -81,9 +83,9 @@ canvas{width:100%;height:auto;display:block}
     <div class="card"><h2>Add Coin Message for All Users</h2>
       <p class="muted" style="margin-bottom:10px">This message and photo show above every user chat (Add T Coin, T Out Coin, Membership) and in the Add Coin section.</p>
       <textarea id="announceText" maxlength="500" placeholder="Write a message for all users..."></textarea>
-      <p class="muted" style="margin-bottom:8px">Photo (optional, under 500 KB) - shows with the message above every chat (Add T Coin, T Out Coin, Membership):</p>
+      <p class="muted" style="margin-bottom:8px">Photo (optional) - big photos are shrunk automatically. It shows small, in the center, above the message and above every chat (Add T Coin, T Out Coin, Membership):</p>
       <input type="file" id="announcePhoto" accept="image/png,image/jpeg,image/webp,image/gif">
-      <img id="announcePreview" class="hidden" style="max-width:100%;border-radius:12px;margin-bottom:10px" alt="">
+      <div style="text-align:center"><img id="announcePreview" class="hidden" style="width:120px;height:120px;object-fit:cover;border-radius:16px;margin:0 auto 10px" alt=""></div>
       <div class="row"><button id="announceSave">Save Message &amp; Photo</button><button class="ghost" id="announceClear">Clear Message</button><button class="ghost" id="announcePhotoClear">Clear Photo</button></div>
     </div>
   </section>
@@ -146,9 +148,12 @@ canvas{width:100%;height:auto;display:block}
       <h2 id="chatTitle">Chat</h2>
       <div class="chat" id="chatBox"></div>
       <div class="row" style="margin-top:12px">
+        <button class="ghost" id="chatPhotoBtn" style="flex:0 0 76px">Photo</button>
+        <input type="file" id="chatPhoto" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden">
         <input id="chatText" placeholder="Reply to user..." style="margin:0">
-        <button id="chatSend" style="flex:0 0 92px">Send</button>
+        <button id="chatSend" style="flex:0 0 84px">Send</button>
       </div>
+      <p class="muted" style="margin-top:8px">Chat photos are deleted automatically after 2 days.</p>
     </div>
   </section>
 
@@ -212,6 +217,56 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   if(b.dataset.tab==='more') loadMore();
 });
 
+
+/* compress a chosen photo in the browser so it fits the size limit */
+function compressPhoto(file, maxDim, maxBytes){
+  return new Promise((resolve, reject) => {
+    if(!file || !/^image\//.test(file.type)) return reject(new Error('Please choose an image photo.'));
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        let dim = maxDim, quality = 0.85, out = '';
+        for(let i = 0; i < 8; i++){
+          const scale = Math.min(1, dim / Math.max(img.naturalWidth, img.naturalHeight));
+          const w = Math.max(1, Math.round(img.naturalWidth * scale));
+          const h = Math.max(1, Math.round(img.naturalHeight * scale));
+          const c = document.createElement('canvas'); c.width = w; c.height = h;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          out = c.toDataURL('image/jpeg', quality);
+          if(out.length * 3 / 4 <= maxBytes) break;
+          if(quality > 0.45) quality -= 0.15; else dim = Math.round(dim * 0.7);
+        }
+        URL.revokeObjectURL(url);
+        if(out.length * 3 / 4 > maxBytes) return reject(new Error('Photo is too big even after shrinking. Please choose a smaller photo.'));
+        resolve(out);
+      } catch(e){ URL.revokeObjectURL(url); reject(new Error('Could not read this photo.')); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read this photo.')); };
+    img.src = url;
+  });
+}
+function showPhotoFull(src){
+  let ov = document.getElementById('photoOverlay');
+  if(!ov){
+    ov = document.createElement('div'); ov.id = 'photoOverlay';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:99;display:flex;align-items:center;justify-content:center;padding:16px;cursor:pointer';
+    ov.innerHTML = '<img style="max-width:100%;max-height:100%;border-radius:12px" alt="">';
+    ov.onclick = () => ov.remove();
+    document.body.appendChild(ov);
+  }
+  ov.querySelector('img').src = src;
+}
+function chatMsgHtml(m, mine){
+  let h = '<div class="msg ' + (mine ? 'me' : 'them') + '">';
+  if(m.photo) h += '<img class="chat-photo" src="' + m.photo + '" alt="Photo" onclick="showPhotoFull(this.src)">';
+  else if(m.photoExpired) h += '<div class="photo-expired">Photo expired</div>';
+  if(m.text) h += '<div>' + m.text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</div>';
+  return h + '</div>';
+}
+
 let announcePhotoData = '';
 function showAnnouncePreview(){
   const img = $('announcePreview');
@@ -224,12 +279,13 @@ async function loadAnnouncement(){
     announcePhotoData = d.photo || ''; showAnnouncePreview();
   } catch(e){}
 }
-$('announcePhoto').addEventListener('change', () => {
+$('announcePhoto').addEventListener('change', async () => {
   const f = $('announcePhoto').files[0]; if(!f) return;
-  if(f.size > 500*1024){ toast('Photo is too big. Please choose a photo under 500 KB.'); $('announcePhoto').value=''; return; }
-  const reader = new FileReader();
-  reader.onload = () => { announcePhotoData = reader.result; showAnnouncePreview(); };
-  reader.readAsDataURL(f);
+  try {
+    announcePhotoData = await compressPhoto(f, 400, 450*1024);
+    showAnnouncePreview();
+    toast('Photo ready. It will show small in the center above the message.');
+  } catch(e){ toast(e.message); $('announcePhoto').value=''; }
 });
 $('announceSave').onclick = async () => {
   try { await post('/api/admin/announcement', {message:$('announceText').value, photo:announcePhotoData});
@@ -462,7 +518,7 @@ async function loadChat(){
   try {
     const d = await api('/api/admin/chat?userId=' + encodeURIComponent(chatUserId));
     $('chatBox').innerHTML = d.messages.map(m =>
-      '<div class="msg '+(m.from==='admin'?'me':'them')+'">'+esc(m.text)+'</div>').join('');
+      chatMsgHtml(m, m.from==='admin')).join('');
     $('chatBox').scrollTop = $('chatBox').scrollHeight;
   } catch(e){}
 }
@@ -471,6 +527,18 @@ $('chatSend').onclick = async () => {
   try { await post('/api/admin/chat', {userId:chatUserId, text}); $('chatText').value=''; loadChat(); }
   catch(e){ toast(e.message); }
 };
+$('chatPhotoBtn').onclick = () => $('chatPhoto').click();
+$('chatPhoto').addEventListener('change', async () => {
+  const f = $('chatPhoto').files[0]; $('chatPhoto').value = '';
+  if(!f || !chatUserId) return;
+  try {
+    toast('Sending photo...');
+    const photo = await compressPhoto(f, 1024, 950*1024);
+    const text = $('chatText').value.trim();
+    await post('/api/admin/chat', {userId:chatUserId, text, photo});
+    $('chatText').value = ''; loadChat(); loadThreads();
+  } catch(e){ toast(e.message); }
+});
 
 function renderPause(){
   $('pauseState').textContent = gamePaused

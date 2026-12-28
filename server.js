@@ -101,11 +101,12 @@ function saveDb() {
 }
 async function initDb() {
   loadLocalDb();
+  cleanupExpiredPhotos();
   if (!USE_SUPABASE) { console.log('Storage: local data.json file (set SUPABASE_URL + SUPABASE_KEY for permanent data)'); return; }
   try {
     const remote = await supabaseLoad();
     if (remote && Array.isArray(remote.users)) {
-      db = remote; normalizeDb();
+      db = remote; normalizeDb(); cleanupExpiredPhotos();
       console.log('Storage: Supabase loaded (' + db.users.length + ' users)');
     } else {
       console.log('Storage: Supabase empty, uploading current data');
@@ -163,7 +164,7 @@ function sendJson(res, code, obj, extraHeaders) {
 function readBody(req) {
   return new Promise(resolve => {
     let data = '';
-    req.on('data', c => { data += c; if (data.length > 1500000) req.destroy(); });
+    req.on('data', c => { data += c; if (data.length > 2600000) req.destroy(); });
     req.on('end', () => { try { resolve(JSON.parse(data || '{}')); } catch (e) { resolve({}); } });
     req.on('error', () => resolve({}));
   });
@@ -200,6 +201,29 @@ function sendCsv(res, filename, rows) {
   res.writeHead(200, { 'Content-Type': 'text/csv',
     'Content-Disposition': 'attachment; filename="' + filename + '"' });
   res.end(body);
+}
+
+/* ---------- photos (announcement + chat) ---------- */
+const CHAT_PHOTO_MAX = 1024 * 1024;        // 1 MB per chat photo
+const ANNOUNCE_PHOTO_MAX = 500 * 1024;     // announcement photo limit
+const PHOTO_TTL_MS = 48 * 60 * 60 * 1000;  // chat photos live 2 days only
+function validatePhoto(dataUrl, maxBytes) {
+  const m = String(dataUrl || '').match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=\s]+)$/);
+  if (!m) return 'Photo must be a PNG, JPG, WEBP or GIF image.';
+  if (Math.floor(m[2].replace(/\s/g, '').length * 3 / 4) > maxBytes)
+    return 'Photo is too big. Please choose a smaller photo.';
+  return '';
+}
+// Chat photos are deleted after 2 days: data removed from state, text stays.
+function cleanupExpiredPhotos() {
+  if (!db || !Array.isArray(db.messages)) return false;
+  const cutoff = now() - PHOTO_TTL_MS;
+  let changed = false;
+  for (const m of db.messages) {
+    if (m.photo && (m.at || 0) < cutoff) { delete m.photo; m.photoExpired = true; changed = true; }
+  }
+  if (changed) saveDb();
+  return changed;
 }
 
 /* ---------- fair game engine ----------
@@ -316,6 +340,7 @@ function publicUser(u) {
 /* ---------- API ---------- */
 async function api(req, res, url) {
   settle();
+  if (url.pathname.includes('/chat') || url.pathname === '/api/admin/threads') cleanupExpiredPhotos();
   const p = url.pathname;
   const body = req.method === 'POST' ? await readBody(req) : {};
   const user = currentUser(req);
@@ -485,8 +510,12 @@ async function api(req, res, url) {
   if (p === '/api/chat' && req.method === 'POST') {
     if (needUser()) return;
     const text = String(body.text || '').trim().slice(0, 1000);
-    if (!text) return sendJson(res, 400, { error: 'Write a message first.' });
-    db.messages.push({ id: uid('M'), userId: user.id, from: 'user', text, at: now(), readByAdmin: false });
+    const photo = body.photo ? String(body.photo) : '';
+    if (photo) { const err = validatePhoto(photo, CHAT_PHOTO_MAX); if (err) return sendJson(res, 400, { error: err }); }
+    if (!text && !photo) return sendJson(res, 400, { error: 'Write a message or choose a photo first.' });
+    const msg = { id: uid('M'), userId: user.id, from: 'user', text, at: now(), readByAdmin: false };
+    if (photo) msg.photo = photo;
+    db.messages.push(msg);
     saveDb();
     return sendJson(res, 200, { ok: true });
   }
@@ -513,10 +542,8 @@ async function api(req, res, url) {
       if ('photo' in body) {
         const photo = String(body.photo || '');
         if (photo) {
-          const m = photo.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=\s]+)$/);
-          if (!m) return sendJson(res, 400, { error: 'Photo must be a PNG, JPG, WEBP or GIF image.' });
-          if (Math.floor(m[2].replace(/\s/g, '').length * 3 / 4) > 500 * 1024)
-            return sendJson(res, 400, { error: 'Photo is too big. Please choose a photo under 500 KB.' });
+          const err = validatePhoto(photo, ANNOUNCE_PHOTO_MAX);
+          if (err) return sendJson(res, 400, { error: err });
         }
         db.announcementPhoto = photo;
       }
@@ -660,7 +687,7 @@ async function api(req, res, url) {
       const byUser = {};
       for (const m of db.messages) {
         byUser[m.userId] = byUser[m.userId] || { userId: m.userId, last: '', at: 0, unread: 0 };
-        if (m.at >= byUser[m.userId].at) { byUser[m.userId].last = m.text; byUser[m.userId].at = m.at; }
+        if (m.at >= byUser[m.userId].at) { byUser[m.userId].last = m.text || (m.photo ? 'Photo' : (m.photoExpired ? 'Photo expired' : '')); byUser[m.userId].at = m.at; }
         if (m.from === 'user' && !m.readByAdmin) byUser[m.userId].unread++;
       }
       const threads = Object.values(byUser).sort((a, b) => b.at - a.at).map(t => {
@@ -677,9 +704,13 @@ async function api(req, res, url) {
     }
     if (p === '/api/admin/chat' && req.method === 'POST') {
       const text = String(body.text || '').trim().slice(0, 1000);
+      const photo = body.photo ? String(body.photo) : '';
       if (!db.users.some(u => u.id === body.userId)) return sendJson(res, 404, { error: 'User not found.' });
-      if (!text) return sendJson(res, 400, { error: 'Write a message first.' });
-      db.messages.push({ id: uid('M'), userId: body.userId, from: 'admin', text, at: now() });
+      if (photo) { const err = validatePhoto(photo, CHAT_PHOTO_MAX); if (err) return sendJson(res, 400, { error: err }); }
+      if (!text && !photo) return sendJson(res, 400, { error: 'Write a message or choose a photo first.' });
+      const msg = { id: uid('M'), userId: body.userId, from: 'admin', text, at: now() };
+      if (photo) msg.photo = photo;
+      db.messages.push(msg);
       saveDb();
       return sendJson(res, 200, { ok: true });
     }

@@ -48,6 +48,8 @@ nav .ic{display:block;font-size:20px;margin-bottom:2px}
 .msg{max-width:78%;padding:10px 14px;border-radius:16px;font-size:14px;line-height:1.4}
 .msg.me{align-self:flex-end;background:var(--maroon);color:#fff;border-bottom-right-radius:4px}
 .msg.them{align-self:flex-start;background:var(--grey);border-bottom-left-radius:4px}
+.msg .chat-photo{display:block;width:180px;max-width:100%;border-radius:12px;cursor:pointer;margin-bottom:4px}
+.photo-expired{font-style:italic;opacity:.75;font-size:13px}
 .toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:var(--maroon);color:#fff;padding:12px 20px;border-radius:30px;font-size:14px;font-weight:600;z-index:50;display:none;max-width:92%;text-align:center}
 .win-pop{text-align:center;padding:10px 0}
 .win-pop .big{font-size:34px;font-weight:800}
@@ -57,27 +59,89 @@ nav .ic{display:block;font-size:20px;margin-bottom:2px}
 .auth{padding:26px 20px}
 .auth h1{font-size:34px;color:var(--maroon);letter-spacing:2px;text-align:center;margin:26px 0 4px}
 .link{background:none;color:var(--maroon2);font-size:14px;width:100%;padding:10px}
-/* membership themes */
+/* membership themes: glossy glass finishing (VIP gold / VVIP diamond) */
 .member-badge{display:none;background:linear-gradient(135deg,#f6d365,#b8860b);color:#3a2a00;font-weight:800;font-size:12px;padding:3px 10px;border-radius:20px;margin-left:8px;vertical-align:middle;animation:crownShine 1.6s ease-in-out infinite}
 body.vip .member-badge,body.vvip .member-badge{display:inline-block}
 body.vvip .member-badge{background:linear-gradient(135deg,#b8f1ff,#7dd3fc,#e0f7ff);color:#06324a}
 @keyframes crownShine{0%,100%{filter:brightness(1)}50%{filter:brightness(1.25)}}
-body.vip{--maroon:#8a6d00;--maroon2:#b8860b;--sand:#fdf6e0}
-body.vip header{background:linear-gradient(135deg,#6b5200,#b8860b,#f6d365);color:#2e2200}
-body.vip .balance-card{border:2px solid #e3b505;box-shadow:0 8px 24px rgba(184,134,11,.35)}
-body.vip .btn{background:linear-gradient(135deg,#b8860b,#e3b505);color:#2e2200}
-body.vvip{--maroon:#0369a1;--maroon2:#0284c7;--sand:#eef8ff}
-body.vvip header{background:linear-gradient(135deg,#0c4a6e,#0284c7,#7dd3fc)}
-body.vvip .balance-card{border:2px solid #38bdf8;box-shadow:0 8px 24px rgba(2,132,199,.35)}
-body.vvip .btn{background:linear-gradient(135deg,#0284c7,#38bdf8)}
+@keyframes glassSweep{0%{transform:translateX(-130%) skewX(-18deg)}55%,100%{transform:translateX(240%) skewX(-18deg)}}
+body.vip{--maroon:#8a6d00;--maroon2:#b8860b;--sand:#fdf6e0;
+  --glass:rgba(255,248,220,.55);--glass-edge:rgba(227,181,5,.55);--glass-shadow:rgba(184,134,11,.35);
+  background:linear-gradient(160deg,#fff7d6 0%,#f7e08a 34%,#fdf6e0 58%,#eed27a 100%) fixed}
+body.vvip{--maroon:#0369a1;--maroon2:#0284c7;--sand:#eef8ff;
+  --glass:rgba(224,247,255,.5);--glass-edge:rgba(56,189,248,.55);--glass-shadow:rgba(2,132,199,.35);
+  background:linear-gradient(160deg,#e0f7ff 0%,#a5e3ff 34%,#eef8ff 58%,#7dd3fc 100%) fixed}
+/* glass surfaces */
+body.vip .card,body.vvip .card,body.vip .balance-card,body.vvip .balance-card,
+body.vip .sheet,body.vvip .sheet,body.vip nav,body.vvip nav{
+  background:linear-gradient(145deg,rgba(255,255,255,.75),var(--glass) 45%,rgba(255,255,255,.28));
+  -webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);
+  border:1px solid var(--glass-edge);
+  box-shadow:0 10px 28px var(--glass-shadow),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -12px 24px rgba(255,255,255,.18)}
+body.vip .card,body.vvip .card,body.vip .balance-card,body.vvip .balance-card{position:relative;overflow:hidden}
+body.vip .card::before,body.vvip .card::before,body.vip .balance-card::before,body.vvip .balance-card::before{
+  content:'';position:absolute;top:0;bottom:0;left:0;width:45%;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);
+  transform:translateX(-130%) skewX(-18deg);animation:glassSweep 7s ease-in-out infinite}
+body.vip header,body.vvip header{position:relative;overflow:hidden;
+  -webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%);
+  box-shadow:0 12px 30px var(--glass-shadow),inset 0 1px 0 rgba(255,255,255,.8),inset 0 -18px 30px rgba(255,255,255,.22)}
+body.vip header{background:linear-gradient(135deg,rgba(107,82,0,.88),rgba(184,134,11,.82) 45%,rgba(246,211,101,.9));color:#2e2200;border-bottom:1px solid rgba(255,240,180,.8)}
+body.vvip header{background:linear-gradient(135deg,rgba(12,74,110,.88),rgba(2,132,199,.82) 45%,rgba(125,211,252,.9));border-bottom:1px solid rgba(220,248,255,.85)}
+body.vip header::before,body.vvip header::before{content:'';position:absolute;top:0;bottom:0;left:0;width:40%;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);
+  transform:translateX(-130%) skewX(-18deg);animation:glassSweep 5s ease-in-out infinite}
+body.vip .member-badge{background:linear-gradient(135deg,rgba(255,246,200,.95),rgba(246,211,101,.85) 45%,rgba(184,134,11,.9));
+  border:1px solid rgba(255,255,255,.85);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 4px 12px rgba(184,134,11,.45)}
+body.vvip .member-badge{background:linear-gradient(135deg,rgba(255,255,255,.95),rgba(184,241,255,.85) 45%,rgba(56,189,248,.9));
+  border:1px solid rgba(255,255,255,.9);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 4px 12px rgba(2,132,199,.45)}
+/* glass buttons */
+body.vip .btn,body.vvip .btn,body.vip .big-btn,body.vvip .big-btn,body.vip .small-btn,body.vvip .small-btn,
+body.vip .ghost,body.vvip .ghost,body.vip .chip,body.vvip .chip{position:relative;overflow:hidden;
+  border:1px solid rgba(255,255,255,.65);
+  box-shadow:0 8px 20px var(--glass-shadow),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -10px 18px rgba(0,0,0,.12)}
+body.vip .btn::before,body.vvip .btn::before,body.vip .big-btn::before,body.vvip .big-btn::before,
+body.vip .small-btn::before,body.vvip .small-btn::before{content:'';position:absolute;top:0;bottom:0;left:0;width:45%;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);
+  transform:translateX(-130%) skewX(-18deg);animation:glassSweep 4.5s ease-in-out infinite}
+body.vip .btn{background:linear-gradient(160deg,rgba(246,211,101,.95),rgba(227,181,5,.88) 48%,rgba(184,134,11,.92));color:#2e2200}
+body.vvip .btn{background:linear-gradient(160deg,rgba(125,211,252,.95),rgba(56,189,248,.88) 48%,rgba(2,132,199,.92))}
+body.vip .ghost,body.vvip .ghost,body.vip .chip,body.vvip .chip{
+  background:linear-gradient(145deg,rgba(255,255,255,.8),var(--glass));
+  -webkit-backdrop-filter:blur(10px) saturate(150%);backdrop-filter:blur(10px) saturate(150%)}
+body.vip .chip.on{background:linear-gradient(160deg,rgba(246,211,101,.95),rgba(184,134,11,.92));color:#2e2200}
+body.vvip .chip.on{background:linear-gradient(160deg,rgba(125,211,252,.95),rgba(2,132,199,.92));color:#fff}
+/* BIG / SMALL keep their own colours, only glossy glass shine on top */
+body.vip .big-btn,body.vvip .big-btn{background:linear-gradient(160deg,#2fbf82,#188B59 48%,#0f6b43)}
+body.vip .small-btn,body.vvip .small-btn{background:linear-gradient(160deg,#f2797f,#D94A50 48%,#b02e35)}
 body.vip .btn::after,body.vip .big-btn::after,body.vip .small-btn::after{content:' \265B';animation:crownShine 1.6s ease-in-out infinite}
 body.vvip .btn::after,body.vvip .big-btn::after,body.vvip .small-btn::after{content:' \265B';animation:crownShine 1.2s ease-in-out infinite}
+/* glass inputs, dots, progress, chat, toast */
+body.vip input,body.vvip input{background:rgba(255,255,255,.65);border:1px solid var(--glass-edge);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 2px 6px rgba(0,0,0,.05)}
+body.vip .dot,body.vvip .dot{box-shadow:inset 0 2px 3px rgba(255,255,255,.75),inset 0 -3px 5px rgba(0,0,0,.18),0 3px 8px var(--glass-shadow)}
+body.vip .progress,body.vvip .progress{background:rgba(255,255,255,.55);box-shadow:inset 0 1px 3px rgba(0,0,0,.12)}
+body.vip .progress i{background:linear-gradient(90deg,#b8860b,#f6d365)}
+body.vvip .progress i{background:linear-gradient(90deg,#0284c7,#7dd3fc)}
+body.vip .msg.me{background:linear-gradient(160deg,rgba(246,211,101,.95),rgba(184,134,11,.92));color:#2e2200}
+body.vvip .msg.me{background:linear-gradient(160deg,rgba(125,211,252,.95),rgba(2,132,199,.92))}
+body.vip .msg.them,body.vvip .msg.them{background:rgba(255,255,255,.65);border:1px solid var(--glass-edge)}
+body.vip .toast{background:linear-gradient(160deg,rgba(227,181,5,.95),rgba(138,109,0,.95));color:#fff8e1}
+body.vvip .toast{background:linear-gradient(160deg,rgba(56,189,248,.95),rgba(3,105,161,.95))}
 body.vip nav button.on{color:#8a6d00}body.vvip nav button.on{color:#0369a1}
+@media (prefers-reduced-motion:reduce){
+  body.vip .card::before,body.vvip .card::before,body.vip .balance-card::before,body.vvip .balance-card::before,
+  body.vip header::before,body.vvip header::before,body.vip .btn::before,body.vvip .btn::before,
+  body.vip .big-btn::before,body.vvip .big-btn::before,body.vip .small-btn::before,body.vvip .small-btn::before{animation:none}
+}
 .lb-vip{color:#8a6d00;font-weight:800}.lb-vvip{color:#0284c7;font-weight:800}
 .plan-gold{border:2px solid #e3b505;background:linear-gradient(160deg,#fffbe8,#fdf0c0)}
 .plan-diamond{border:2px solid #38bdf8;background:linear-gradient(160deg,#f0faff,#d9f2ff)}
 .plan-gold h2{color:#8a6d00}.plan-diamond h2{color:#0369a1}
-.admin-note img{max-width:100%;border-radius:10px;display:block;margin-bottom:8px}
+.admin-note{text-align:center}
+.admin-note img{width:120px;height:120px;object-fit:cover;border-radius:16px;display:block;margin:0 auto 8px}
+.admin-note span{display:block;text-align:center}
 .admin-note{background:#FFF4E5;border:1.5px solid #F0C27B;color:#6b4a12;border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
 </style>
 </head>
@@ -224,9 +288,12 @@ body.vip nav button.on{color:#8a6d00}body.vvip nav button.on{color:#0369a1}
   <div class="admin-note hidden" id="adminNoteChat"></div>
   <div class="chat" id="chatBox"></div>
   <div class="row" style="margin-top:10px">
+    <button class="ghost" id="chatPhotoBtn" style="flex:0 0 76px">Photo</button>
+    <input type="file" id="chatPhoto" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden">
     <input id="chatText" placeholder="Write a message..." style="margin:0">
-    <button class="btn" id="chatSend" style="width:92px">Send</button>
+    <button class="btn" id="chatSend" style="flex:0 0 84px">Send</button>
   </div>
+  <p class="muted center" style="margin-top:8px">Photos are deleted automatically after 2 days.</p>
   <button class="link" data-close>Close</button>
 </div></div>
 
@@ -389,6 +456,56 @@ async function refreshLists(){
   } catch(e){}
 }
 
+
+/* compress a chosen photo in the browser so it fits the size limit */
+function compressPhoto(file, maxDim, maxBytes){
+  return new Promise((resolve, reject) => {
+    if(!file || !/^image\//.test(file.type)) return reject(new Error('Please choose an image photo.'));
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        let dim = maxDim, quality = 0.85, out = '';
+        for(let i = 0; i < 8; i++){
+          const scale = Math.min(1, dim / Math.max(img.naturalWidth, img.naturalHeight));
+          const w = Math.max(1, Math.round(img.naturalWidth * scale));
+          const h = Math.max(1, Math.round(img.naturalHeight * scale));
+          const c = document.createElement('canvas'); c.width = w; c.height = h;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          out = c.toDataURL('image/jpeg', quality);
+          if(out.length * 3 / 4 <= maxBytes) break;
+          if(quality > 0.45) quality -= 0.15; else dim = Math.round(dim * 0.7);
+        }
+        URL.revokeObjectURL(url);
+        if(out.length * 3 / 4 > maxBytes) return reject(new Error('Photo is too big even after shrinking. Please choose a smaller photo.'));
+        resolve(out);
+      } catch(e){ URL.revokeObjectURL(url); reject(new Error('Could not read this photo.')); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read this photo.')); };
+    img.src = url;
+  });
+}
+function showPhotoFull(src){
+  let ov = document.getElementById('photoOverlay');
+  if(!ov){
+    ov = document.createElement('div'); ov.id = 'photoOverlay';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:99;display:flex;align-items:center;justify-content:center;padding:16px;cursor:pointer';
+    ov.innerHTML = '<img style="max-width:100%;max-height:100%;border-radius:12px" alt="">';
+    ov.onclick = () => ov.remove();
+    document.body.appendChild(ov);
+  }
+  ov.querySelector('img').src = src;
+}
+function chatMsgHtml(m, mine){
+  let h = '<div class="msg ' + (mine ? 'me' : 'them') + '">';
+  if(m.photo) h += '<img class="chat-photo" src="' + m.photo + '" alt="Photo" onclick="showPhotoFull(this.src)">';
+  else if(m.photoExpired) h += '<div class="photo-expired">Photo expired</div>';
+  if(m.text) h += '<div>' + m.text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</div>';
+  return h + '</div>';
+}
+
 /* wallet / chat */
 async function loadAnnouncement(){
   try {
@@ -425,7 +542,7 @@ async function loadChat(){
   try {
     const d = await api('/api/chat');
     $('chatBox').innerHTML = d.messages.length ? d.messages.map(m =>
-      '<div class="msg '+(m.from==='user'?'me':'them')+'">'+m.text.replace(/</g,'&lt;')+'</div>').join('')
+      chatMsgHtml(m, m.from==='user')).join('')
       : '<p class="muted center">No messages yet. Say hello to admin.</p>';
     $('chatBox').scrollTop = $('chatBox').scrollHeight;
   } catch(e){}
@@ -435,6 +552,18 @@ $('chatSend').onclick = async () => {
   try { await post('/api/chat', {text}); $('chatText').value=''; loadChat(); }
   catch(e){ toast(e.message); }
 };
+$('chatPhotoBtn').onclick = () => $('chatPhoto').click();
+$('chatPhoto').addEventListener('change', async () => {
+  const f = $('chatPhoto').files[0]; $('chatPhoto').value = '';
+  if(!f) return;
+  try {
+    toast('Sending photo...');
+    const photo = await compressPhoto(f, 1024, 950*1024);
+    const text = $('chatText').value.trim();
+    await post('/api/chat', {text, photo});
+    $('chatText').value = ''; loadChat();
+  } catch(e){ toast(e.message); }
+});
 document.querySelectorAll('[data-close]').forEach(b =>
   b.onclick = () => b.closest('.modal').classList.remove('open'));
 
