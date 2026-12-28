@@ -40,7 +40,7 @@ button.green{background:var(--green)}button.red{background:var(--red)}
 textarea{min-height:84px;resize:vertical}
 .pill{display:inline-block;padding:2px 10px;border-radius:20px;font-size:12px;font-weight:700}
 .pill.big{background:#f3e2ea;color:var(--maroon)}.pill.smallp{background:var(--grey);color:#555}
-.pill.vip{background:#fdf0c0;color:#8a6d00}.pill.vvip{background:#d9f2ff;color:#0369a1}
+.pill.vip{background:#fdf0c0;color:#8a6d00}.pill.vvip{background:#d9f2ff;color:#0369a1}.pill.vvvip{background:#e4d7ff;color:#5b21b6}
 .pill.pend{background:#fff3d6;color:#8a6d00}.pill.ok{background:#dff3e8;color:var(--green)}.pill.no{background:#fbe3e4;color:var(--red)}
 canvas{width:100%;height:auto;display:block}
 @keyframes boxIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
@@ -124,11 +124,15 @@ canvas{width:100%;height:auto;display:block}
       <h2 id="udTitle">User Wallet</h2>
       <div class="list" id="udInfo"></div>
       <div class="stats" id="udStats" style="margin-top:12px"></div>
+      <div class="row" style="margin-top:12px">
+        <button class="red" id="udSuspend" style="flex:1">Suspend This User</button>
+      </div>
       <h3>Membership</h3>
       <div class="row">
         <select id="udMemberLevel" style="flex:1">
           <option value="VIP 299">VIP 299 (Gold, 20/day, 600 total)</option>
           <option value="VVIP 599">VVIP 599 (Diamond, 40/day, 1200 total)</option>
+          <option value="VVVIP 999">VVVIP 999 (Violet Diamond, 83/day, 5000 total, 60 days)</option>
         </select>
       </div>
       <div class="row">
@@ -473,6 +477,11 @@ window.userDetail = async (userId) => {
       '<div><span>'+esc(t.description)+'<br><span class="muted">'+t.type+' &middot; '+when(t.at)+'</span></span>'+
       '<strong style="color:'+(t.amount>=0?'var(--green)':'var(--red)')+'">'+(t.amount>0?'+':'')+t.amount+'</strong></div>').join('')
       : '<div><span class="muted">No transactions yet.</span></div>';
+    const sb = $('udSuspend');
+    sb.textContent = u.status === 'SUSPENDED' ? 'Activate This User' : 'Suspend This User';
+    sb.dataset.suspend = u.status === 'SUSPENDED' ? '0' : '1';
+    sb.className = u.status === 'SUSPENDED' ? 'green' : 'red';
+    sb.style.flex = '1';
     $('userDetailCard').scrollIntoView({behavior:'smooth'});
   } catch(e){ toast(e.message); }
 };
@@ -506,6 +515,7 @@ $('udNotifySend').onclick = async () => {
     $('udNotifyTitle').value = ''; $('udNotifyText').value = '';
   } catch(e){ toast(e.message); }
 };
+$('udSuspend').onclick = () => { if(detailUserId) toggleSuspend(detailUserId, $('udSuspend').dataset.suspend === '1'); };
 $('udCredit').onclick = () => detailAdjust(1);
 $('udDeduct').onclick = () => detailAdjust(-1);
 window.adjust = async (userId, sign) => {
@@ -517,7 +527,7 @@ window.adjust = async (userId, sign) => {
   } catch(e){ toast(e.message); }
 };
 window.toggleSuspend = async (userId, suspend) => {
-  try { await post('/api/admin/suspend', {userId, suspend}); loadUsers(); loadStats(); }
+  try { await post('/api/admin/suspend', {userId, suspend}); loadUsers(); loadStats(); if(detailUserId===userId) userDetail(userId); }
   catch(e){ toast(e.message); }
 };
 
@@ -546,7 +556,7 @@ async function loadMemberships(){
   try {
     const d = await api('/api/admin/memberships');
     $('memReqList').innerHTML = d.requests.length ? d.requests.map(r =>
-      '<div><span><strong>'+esc(r.username)+'</strong> ('+r.userId+') wants <span class="pill '+(r.level==='VVIP 599'?'vvip':'vip')+'">\u265B '+r.level+'</span> '+
+      '<div><span><strong>'+esc(r.username)+'</strong> ('+r.userId+') wants <span class="pill '+(r.level==='VVVIP 999'?'vvvip':r.level==='VVIP 599'?'vvip':'vip')+'">\u265B '+r.level+'</span> '+
       '<span class="pill '+(r.status==='PENDING'?'pend':r.status==='APPROVED'?'ok':'no')+'">'+r.status+'</span><br>'+
       '<span class="muted">'+r.id+' &middot; '+when(r.at)+(r.note?' &middot; Note: '+esc(r.note):'')+'</span></span>'+
       (r.status==='PENDING'
@@ -555,7 +565,7 @@ async function loadMemberships(){
       '</div>').join('')
       : '<div><span class="muted">No membership requests yet.</span></div>';
     $('memList').innerHTML = d.members.length ? d.members.map(m =>
-      '<div><span><strong>'+esc(m.username)+'</strong> ('+m.id+') <span class="pill '+(m.membership.tier==='vvip'?'vvip':'vip')+'">\u265B '+m.membership.level+'</span><br>'+
+      '<div><span><strong>'+esc(m.username)+'</strong> ('+m.id+') <span class="pill '+(m.membership.tier==='vvvip'?'vvvip':m.membership.tier==='vvip'?'vvip':'vip')+'">\u265B '+m.membership.level+'</span><br>'+
       '<span class="muted">'+m.membership.daysLeft+' days left &middot; claimed '+m.membership.totalClaimed+'/'+m.membership.total+
       ' &middot; today '+(m.membership.claimedToday?'claimed':'not claimed')+' &middot; balance '+m.balance+' T Coins</span></span>'+
       '<button class="small ghost" onclick="memRemove(\''+m.id+'\')">Remove</button></div>').join('')
@@ -738,9 +748,11 @@ const GAME_LIST = [
   {key:'coinflip', name:'Coin Flip', sub:'HEAD / TAIL, win 2x'},
   {key:'dice', name:'Dice Roll', sub:'Number 1-3, win 3x'},
   {key:'numberguess', name:'Number Guess', sub:'Number 1-10 round game, win 10x'},
-  {key:'treasure', name:'Treasure Box', sub:'10 boxes, 3 treasure 7 bomb, win 3x'}
+  {key:'treasure', name:'Treasure Box', sub:'10 boxes, 3 treasure 7 bomb, win 3x'},
+  {key:'tower', name:'Tower Building', sub:'Place blocks, collect prize, up to 10x'},
+  {key:'plinko', name:'Plinko', sub:'Drop ball on pegs, slots up to 10x'}
 ];
-let gamesOn = {bigsmall:true, coinflip:true, dice:true, numberguess:true, treasure:true};
+let gamesOn = {bigsmall:true, coinflip:true, dice:true, numberguess:true, treasure:true, tower:true, plinko:true};
 let gameStatsData = {};
 function renderPause(){ /* BIG & SMALL on/off now lives in the Games list below */ }
 function renderGameToggles(){

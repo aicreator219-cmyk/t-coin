@@ -8,7 +8,8 @@ const crypto = require('crypto');
 const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'Utkarsh1234';
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data.json');
-const ROUND_MS = 120000; // 2 minutes
+const ROUND_MS = 60000; // BIG/SMALL round: 1 minute
+const NUMBER_ROUND_MS = 120000; // Number Guess round: 2 minutes (unchanged)
 const LOCK_MS = 10000;   // bets close in last 10 seconds
 
 /* ---------- database ----------
@@ -40,8 +41,9 @@ function normalizeDb() {
   }
   for (const k of ['users','transactions','requests','messages','predictions','membershipRequests','plays','numberBets','notifications','broadcasts','referSpinLog']) db[k] = db[k] || [];
   if (!db.gameEnabled || typeof db.gameEnabled !== 'object') db.gameEnabled = {};
-  for (const g of ['bigsmall','coinflip','dice','numberguess','treasure'])
+  for (const g of ['bigsmall','coinflip','dice','numberguess','treasure','tower','plinko'])
     if (typeof db.gameEnabled[g] !== 'boolean') db.gameEnabled[g] = true;
+  db.towerSessions = Array.isArray(db.towerSessions) ? db.towerSessions : [];
   db.sessions = db.sessions || {}; db.adminSessions = db.adminSessions || {};
   if (typeof db.announcement !== 'string') db.announcement = '';
   if (typeof db.announcementPhoto !== 'string') db.announcementPhoto = '';
@@ -56,10 +58,13 @@ function normalizeDb() {
     if (typeof u.photo !== 'string') u.photo = '';
     if (typeof u.displayName !== 'string') u.displayName = '';
     if (!Number.isFinite(u.referSpins)) u.referSpins = 0;
+    if (!Number.isFinite(u.bigsmallBets))
+      u.bigsmallBets = (db.predictions || []).filter(x => x.userId === u.id).length;
     if (!Number.isFinite(u.referSpinEarning)) u.referSpinEarning = 0;
     if (!u.referCode || seenCodes.has(String(u.referCode).toUpperCase())) u.referCode = makeReferCode(seenCodes);
     seenCodes.add(String(u.referCode).toUpperCase());
   }
+  pruneGameRecords();
 }
 function makeReferCode(seen) {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -329,16 +334,17 @@ function settle() {
    Number Guess: pick 1-10, round result fixed before bets by HMAC with the
    server secret (same commitment pattern as BIG/SMALL), exact number pays
    10x total. No house edge, no admin result control or preview. */
-const GAME_NAMES = { bigsmall: 'BIG & SMALL', coinflip: 'Coin Flip', dice: 'Dice Roll', numberguess: 'Number Guess', treasure: 'Treasure Box' };
+const GAME_NAMES = { bigsmall: 'BIG & SMALL', coinflip: 'Coin Flip', dice: 'Dice Roll', numberguess: 'Number Guess', treasure: 'Treasure Box', tower: 'Tower Building', plinko: 'Plinko' };
 function gameOn(g) { return !!(db.gameEnabled && db.gameEnabled[g]); }
 function gamesStatus() {
   return { bigsmall: gameOn('bigsmall'), coinflip: gameOn('coinflip'),
-    dice: gameOn('dice'), numberguess: gameOn('numberguess'), treasure: gameOn('treasure') };
+    dice: gameOn('dice'), numberguess: gameOn('numberguess'), treasure: gameOn('treasure'),
+    tower: gameOn('tower'), plinko: gameOn('plinko') };
 }
 function numberRoundInfo(at) {
   const t = at || now();
-  const id = Math.floor(t / ROUND_MS);
-  const start = id * ROUND_MS, end = start + ROUND_MS;
+  const id = Math.floor(t / NUMBER_ROUND_MS);
+  const start = id * NUMBER_ROUND_MS, end = start + NUMBER_ROUND_MS;
   const mac = crypto.createHmac('sha256', db.secret).update('number-round:' + id).digest();
   const result = (mac.readUInt32BE(0) % 10) + 1;
   const salt = crypto.createHmac('sha256', db.secret).update('number-salt:' + id).digest('hex');
@@ -349,12 +355,12 @@ function numberRoundInfo(at) {
 function publicNumberRound() {
   const r = numberRoundInfo();
   return { id: r.id, endsAt: r.end, secondsLeft: r.secondsLeft, locked: r.locked,
-    commit: r.commit, durationSeconds: ROUND_MS / 1000 };
+    commit: r.commit, durationSeconds: NUMBER_ROUND_MS / 1000 };
 }
 function pastNumberResults(limit) {
   const cur = numberRoundInfo().id, out = [];
   for (let i = 1; i <= (limit || 10); i++) {
-    const r = numberRoundInfo((cur - i) * ROUND_MS + 1);
+    const r = numberRoundInfo((cur - i) * NUMBER_ROUND_MS + 1);
     out.push({ id: r.id, result: r.result, commit: r.commit, salt: r.salt });
   }
   return out;
@@ -364,7 +370,7 @@ function settleNumberBets() {
   let changed = false;
   for (const b of db.numberBets) {
     if (b.settled || b.roundId >= cur) continue;
-    const r = numberRoundInfo(b.roundId * ROUND_MS + 1);
+    const r = numberRoundInfo(b.roundId * NUMBER_ROUND_MS + 1);
     const user = db.users.find(u => u.id === b.userId);
     b.settled = true; b.result = r.result; changed = true;
     if (!user) continue;
@@ -386,14 +392,72 @@ function gameStats() {
   const sum = (arr, f) => arr.reduce((s, x) => s + f(x), 0);
   const bs = db.predictions, cf = db.plays.filter(x => x.game === 'coinflip'),
     dc = db.plays.filter(x => x.game === 'dice'), ng = db.numberBets,
-    tb = db.plays.filter(x => x.game === 'treasure');
+    tb = db.plays.filter(x => x.game === 'treasure'),
+    tw = db.plays.filter(x => x.game === 'tower'),
+    pl = db.plays.filter(x => x.game === 'plinko');
   const mk = arr => ({ plays: arr.length,
     today: arr.filter(x => istDate(x.at) === today).length,
     entered: sum(arr, x => x.amount),
     paidOut: sum(arr.filter(x => x.settled !== false), x => x.payout || 0) });
   return { bigsmall: Object.assign(mk(bs), { rounds: new Set(bs.map(x => x.roundId)).size }),
-    coinflip: mk(cf), dice: mk(dc), treasure: mk(tb),
+    coinflip: mk(cf), dice: mk(dc), treasure: mk(tb), tower: mk(tw), plinko: mk(pl),
     numberguess: Object.assign(mk(ng), { rounds: new Set(ng.map(x => x.roundId)).size }) };
+}
+
+
+/* ---------- Tower Building + Plinko ----------
+   Plinko: 8 peg rows, ball goes left/right at each peg (crypto random on
+   server). 9 slots, multipliers below; binomial average payout is about
+   1.00x of the entry (fair, shown on the game page).
+   Tower Building: skill timing game. The moving block position is computed
+   by the SERVER from server time (floor start + speed), never from a client
+   score/position, so a forged client score cannot win coins. Tap = place,
+   overhang is cut, miss = entry lost, Collect locks the prize table. */
+const PLINKO_ROWS = 8;
+const PLINKO_MULTS = [10, 3, 1.6, 0.7, 0.3, 0.7, 1.6, 3, 10];
+const TOWER_MAX_FLOORS = 20;
+function towerMult(floors) {
+  if (floors >= 20) return 10;
+  if (floors >= 15) return 5;
+  if (floors >= 10) return 3;
+  if (floors >= 5) return 2;
+  if (floors >= 3) return 1;
+  return 0;
+}
+function towerSpeed(floors) { return Math.min(85, 40 + floors * 3); } // units/sec
+function towerBlockX(sess, at) {
+  const width = sess.width, range = 100 - width;
+  if (range <= 0) return sess.prevX;
+  const phase = Math.max(0, ((at || now()) - sess.floorStartedAt) / 1000) * sess.speed;
+  const cycle = 2 * range, pos = phase % cycle;
+  return pos <= range ? pos : cycle - pos;
+}
+function publicTower(sess) {
+  return { sessionId: sess.id, amount: sess.amount, floors: sess.floors,
+    width: sess.width, prevX: sess.prevX, prevW: sess.prevW, blocks: sess.blocks,
+    speed: sess.speed, floorStartedAt: sess.floorStartedAt, serverNow: now(),
+    multNow: towerMult(sess.floors), payoutNow: sess.amount * towerMult(sess.floors),
+    maxFloors: TOWER_MAX_FLOORS };
+}
+function finishTower(user, sess, payout, reason) {
+  db.towerSessions = db.towerSessions.filter(x => x.id !== sess.id);
+  const won = payout > sess.amount;
+  db.plays.unshift({ id: uid('G'), userId: user.id, game: 'tower',
+    pick: sess.floors + ' floors', result: reason, amount: sess.amount,
+    won, payout, settled: true, requestId: sess.requestId || '', at: now() });
+  pruneGameRecords();
+  user.totalRounds = (user.totalRounds || 0) + 1;
+  user.xp = (user.xp || 0) + 10;
+  if (payout > 0) {
+    if (won) { user.totalWins = (user.totalWins || 0) + 1; user.xp += 15; }
+    credit(user, payout, 'GAME_WIN', 'Tower Building - ' + sess.floors + ' floors, ' + towerMult(sess.floors) + 'x');
+  } else {
+    addTx(user, 0, 'GAME_LOSE', 'Tower Building - ' + sess.floors + ' floors, ' + reason.toLowerCase());
+  }
+  markPlayed(user);
+  saveDb();
+  return { ok: true, game: 'tower', finished: true, floors: sess.floors,
+    result: reason, amount: sess.amount, won, payout, balance: user.balance };
 }
 
 /* ---------- play-day streak (Asia/Kolkata) ---------- */
@@ -415,9 +479,17 @@ function markPlayed(user) {
 }
 /* ---------- membership (levels only, granted by admin; no payment) ---------- */
 const MEMBERSHIP_PLANS = {
-  'VIP 299':  { level: 'VIP 299',  tier: 'vip',  daily: 20, total: 600,  days: 30 },
-  'VVIP 599': { level: 'VVIP 599', tier: 'vvip', daily: 40, total: 1200, days: 30 }
+  'VIP 299':   { level: 'VIP 299',   tier: 'vip',   rank: 1, daily: 20, total: 600,  days: 30 },
+  'VVIP 599':  { level: 'VVIP 599',  tier: 'vvip',  rank: 2, daily: 40, total: 1200, days: 30 },
+  // 5000 coins over 60 days: 83/day, final (60th) claim pays the rest (103)
+  'VVVIP 999': { level: 'VVVIP 999', tier: 'vvvip', rank: 3, daily: 83, total: 5000, days: 60 }
 };
+function membershipClaimAmount(m) {
+  const remaining = Math.max(0, m.total - (m.totalClaimed || 0));
+  const claimsDone = (m.claimDates || []).length;
+  if (claimsDone >= (m.days || 30) - 1) return remaining; // last day: pay the rest
+  return Math.min(m.daily, remaining);
+}
 function membershipInfo(u) {
   const m = u && u.membership;
   if (!m || !MEMBERSHIP_PLANS[m.level]) return null;
@@ -425,7 +497,9 @@ function membershipInfo(u) {
   const today = istDate();
   const claimedToday = (m.claimDates || []).includes(today);
   return { level: m.level, tier: MEMBERSHIP_PLANS[m.level].tier,
-    daily: m.daily, total: m.total, totalClaimed: m.totalClaimed || 0,
+    rank: MEMBERSHIP_PLANS[m.level].rank,
+    daily: m.daily, claimAmountToday: claimedToday ? 0 : membershipClaimAmount(m),
+    total: m.total, totalClaimed: m.totalClaimed || 0,
     startedAt: m.startedAt, expiresAt: m.expiresAt,
     daysLeft: Math.max(0, Math.min(m.days || 30, Math.ceil((m.expiresAt - now()) / 86400000))),
     claimedToday, claimableToday: !claimedToday && (m.totalClaimed || 0) < m.total };
@@ -442,7 +516,25 @@ function grantMembership(u, level) {
    10 such completed refers -> referrer gets a one-time 50 T Coin gift. */
 const REFER_BONUS = 20, REFER_GIFT = 50, REFER_GAMES = 5, REFER_GIFT_AT = 10;
 const REFER_SPIN_SEGMENTS = [0, 3, 1, 5, 2, 4]; // wheel sections, max 5
-function betCount(userId) { return db.predictions.filter(x => x.userId === userId).length; }
+function betCount(userId) {
+  const u = db.users.find(x => x.id === userId);
+  if (u && Number.isFinite(u.bigsmallBets)) return u.bigsmallBets;
+  return db.predictions.filter(x => x.userId === userId).length;
+}
+/* Keep only the last 10 rounds of game record per game; older round/result
+   records delete themselves. Wallet transactions are never touched. */
+function pruneGameRecords() {
+  if (!db) return;
+  const curBs = Math.floor(now() / ROUND_MS);
+  db.predictions = (db.predictions || []).filter(x => !x.settled || x.roundId >= curBs - 10);
+  const curNum = Math.floor(now() / NUMBER_ROUND_MS);
+  db.numberBets = (db.numberBets || []).filter(x => !x.settled || x.roundId >= curNum - 10);
+  const seen = {};
+  db.plays = (db.plays || []).filter(x => {
+    seen[x.game] = (seen[x.game] || 0) + 1;
+    return seen[x.game] <= 10;
+  });
+}
 function completedRefers(referrerId) {
   return db.users.filter(u => u.referredBy === referrerId && u.referBonusPaid).length;
 }
@@ -516,7 +608,7 @@ function publicUser(u) {
 
 /* ---------- API ---------- */
 async function api(req, res, url) {
-  settle(); settleNumberBets();
+  settle(); settleNumberBets(); pruneGameRecords();
   if (url.pathname.includes('/chat') || url.pathname === '/api/admin/threads') cleanupExpiredPhotos();
   const p = url.pathname;
   const body = req.method === 'POST' ? await readBody(req) : {};
@@ -646,6 +738,8 @@ async function api(req, res, url) {
     addTx(user, -amount, 'GAME_BET', 'Round ' + r.id + ' - ' + pick);
     db.predictions.unshift({ id: uid('P'), userId: user.id, roundId: r.id, pick, amount,
       settled: false, at: now() });
+    user.bigsmallBets = (Number.isFinite(user.bigsmallBets) ? user.bigsmallBets : 0) + 1;
+    pruneGameRecords();
     markPlayed(user);
     checkReferProgress(user);
     saveDb();
@@ -690,7 +784,7 @@ async function api(req, res, url) {
     const play = { id: uid('G'), userId: user.id, game, pick, result, amount,
       won, payout, settled: true, requestId, at: now() };
     db.plays.unshift(play);
-    if (db.plays.length > 5000) db.plays = db.plays.slice(0, 5000);
+    pruneGameRecords();
     user.totalRounds = (user.totalRounds || 0) + 1;
     user.xp = (user.xp || 0) + 10;
     if (won) {
@@ -733,7 +827,7 @@ async function api(req, res, url) {
     db.plays.unshift({ id: uid('G'), userId: user.id, game: 'treasure', pick: box,
       result: won ? 'TREASURE' : 'BOMB', treasureBoxes, amount, won, payout,
       settled: true, requestId, at: now() });
-    if (db.plays.length > 5000) db.plays = db.plays.slice(0, 5000);
+    pruneGameRecords();
     user.totalRounds = (user.totalRounds || 0) + 1;
     user.xp = (user.xp || 0) + 10;
     if (won) {
@@ -746,6 +840,108 @@ async function api(req, res, url) {
     saveDb();
     return sendJson(res, 200, { ok: true, game: 'treasure', box,
       result: won ? 'TREASURE' : 'BOMB', treasureBoxes, amount, won, payout, balance: user.balance });
+  }
+
+  if (p === '/api/play/plinko' && req.method === 'POST') {
+    if (needUser()) return;
+    if (!gameOn('plinko')) return sendJson(res, 400, { error: 'Server Down \u2014 Play Next Game' });
+    const amount = Math.floor(Number(body.amount));
+    if (!amount || amount < 1) return sendJson(res, 400, { error: 'Minimum amount is 1 T Coin.' });
+    const requestId = String(body.requestId || '').slice(0, 64);
+    if (requestId) {
+      const dup = db.plays.find(x => x.userId === user.id && x.requestId === requestId);
+      if (dup) return sendJson(res, 200, { ok: true, duplicate: true, game: 'plinko',
+        path: dup.path || [], slot: dup.slot, mult: dup.mult, amount: dup.amount,
+        won: dup.won, payout: dup.payout, balance: user.balance });
+    }
+    if (amount > user.balance) return sendJson(res, 400, { error: 'Not enough T Coins in your wallet.' });
+    // server decides the whole path: left/right at each of the 8 peg rows
+    const path = [];
+    let slot = 0;
+    for (let i = 0; i < PLINKO_ROWS; i++) {
+      const right = crypto.randomInt(2) === 1;
+      path.push(right ? 'R' : 'L');
+      if (right) slot++;
+    }
+    const mult = PLINKO_MULTS[slot];
+    const payout = Math.round(amount * mult);
+    const won = payout > amount;
+    user.balance -= amount;
+    addTx(user, -amount, 'GAME_BET', 'Plinko - drop');
+    db.plays.unshift({ id: uid('G'), userId: user.id, game: 'plinko', pick: 'Drop',
+      result: mult + 'x', path, slot, mult, amount, won, payout,
+      settled: true, requestId, at: now() });
+    pruneGameRecords();
+    user.totalRounds = (user.totalRounds || 0) + 1;
+    user.xp = (user.xp || 0) + 10;
+    if (payout > 0) {
+      if (won) { user.totalWins = (user.totalWins || 0) + 1; user.xp += 15; }
+      credit(user, payout, 'GAME_WIN', 'Plinko - ball landed on ' + mult + 'x');
+    } else {
+      addTx(user, 0, 'GAME_LOSE', 'Plinko - ball landed on ' + mult + 'x');
+    }
+    markPlayed(user);
+    saveDb();
+    return sendJson(res, 200, { ok: true, game: 'plinko', path, slot, mult,
+      amount, won, payout, balance: user.balance });
+  }
+  if (p === '/api/tower/state') {
+    if (needUser()) return;
+    const sess = db.towerSessions.find(x => x.userId === user.id);
+    return sendJson(res, 200, { active: sess ? publicTower(sess) : null, balance: user.balance });
+  }
+  if (p === '/api/tower/start' && req.method === 'POST') {
+    if (needUser()) return;
+    if (!gameOn('tower')) return sendJson(res, 400, { error: 'Server Down \u2014 Play Next Game' });
+    const existing = db.towerSessions.find(x => x.userId === user.id);
+    if (existing) return sendJson(res, 200, { ok: true, resumed: true,
+      tower: publicTower(existing), balance: user.balance });
+    const amount = Math.floor(Number(body.amount));
+    if (!amount || amount < 1) return sendJson(res, 400, { error: 'Minimum amount is 1 T Coin.' });
+    if (amount > user.balance) return sendJson(res, 400, { error: 'Not enough T Coins in your wallet.' });
+    user.balance -= amount;
+    addTx(user, -amount, 'GAME_BET', 'Tower Building - entry');
+    const sess = { id: uid('TW'), userId: user.id, amount, floors: 0,
+      width: 60, prevX: 20, prevW: 60, blocks: [{ x: 20, w: 60 }],
+      speed: towerSpeed(0), floorStartedAt: now(),
+      requestId: String(body.requestId || '').slice(0, 64), at: now() };
+    db.towerSessions.push(sess);
+    saveDb();
+    return sendJson(res, 200, { ok: true, tower: publicTower(sess), balance: user.balance });
+  }
+  if (p === '/api/tower/step' && req.method === 'POST') {
+    if (needUser()) return;
+    const sess = db.towerSessions.find(x => x.id === String(body.sessionId || '') && x.userId === user.id);
+    if (!sess) return sendJson(res, 400, { error: 'No active tower game. Start a new game.' });
+    // position from SERVER time only; any client-sent score/position is ignored
+    const x = towerBlockX(sess);
+    const left = Math.max(x, sess.prevX);
+    const right = Math.min(x + sess.width, sess.prevX + sess.prevW);
+    const overlap = right - left;
+    if (overlap < 3) {
+      return sendJson(res, 200, finishTower(user, sess, 0, 'Missed'));
+    }
+    let newX = left, newW = overlap, perfect = false;
+    if (Math.abs(x - sess.prevX) <= 3) { newX = sess.prevX; newW = sess.prevW; perfect = true; }
+    sess.floors += 1;
+    sess.blocks.push({ x: Math.round(newX * 10) / 10, w: Math.round(newW * 10) / 10 });
+    sess.prevX = newX; sess.prevW = newW; sess.width = newW;
+    if (sess.floors >= TOWER_MAX_FLOORS) {
+      return sendJson(res, 200, Object.assign(
+        finishTower(user, sess, sess.amount * towerMult(sess.floors), 'Top reached'),
+        { perfect, blocks: sess.blocks }));
+    }
+    sess.speed = towerSpeed(sess.floors);
+    sess.floorStartedAt = now();
+    saveDb();
+    return sendJson(res, 200, { ok: true, perfect, tower: publicTower(sess), balance: user.balance });
+  }
+  if (p === '/api/tower/collect' && req.method === 'POST') {
+    if (needUser()) return;
+    const sess = db.towerSessions.find(x => x.id === String(body.sessionId || '') && x.userId === user.id);
+    if (!sess) return sendJson(res, 400, { error: 'No active tower game. Start a new game.' });
+    return sendJson(res, 200, finishTower(user, sess,
+      sess.amount * towerMult(sess.floors), 'Collected'));
   }
   if (p === '/api/number/bet' && req.method === 'POST') {
     if (needUser()) return;
@@ -761,6 +957,7 @@ async function api(req, res, url) {
     addTx(user, -amount, 'GAME_BET', 'Number Guess round ' + r.id + ' - number ' + number);
     db.numberBets.unshift({ id: uid('N'), userId: user.id, roundId: r.id, number, amount,
       settled: false, at: now() });
+    pruneGameRecords();
     markPlayed(user);
     saveDb();
     return sendJson(res, 200, { ok: true, balance: user.balance, roundId: r.id, number });
@@ -780,7 +977,9 @@ async function api(req, res, url) {
       coinflip: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'coinflip')).slice(0, 10).map(playRow),
       dice: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'dice')).slice(0, 10).map(playRow),
       numberguess: byAt(db.numberBets.filter(x => x.userId === user.id)).slice(0, 10).map(numberRow),
-      treasure: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'treasure')).slice(0, 10).map(playRow)
+      treasure: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'treasure')).slice(0, 10).map(playRow),
+      tower: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'tower')).slice(0, 10).map(playRow),
+      plinko: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'plinko')).slice(0, 10).map(playRow)
     };
     return sendJson(res, 200, { gameHistory,
       predictions: db.predictions.filter(x => x.userId === user.id).slice(0, 50)
@@ -818,12 +1017,12 @@ async function api(req, res, url) {
   if (p === '/api/membership/request' && req.method === 'POST') {
     if (needUser()) return;
     const plan = MEMBERSHIP_PLANS[String(body.level || '')];
-    if (!plan) return sendJson(res, 400, { error: 'Choose VIP 299 or VVIP 599.' });
+    if (!plan) return sendJson(res, 400, { error: 'Choose VIP 299, VVIP 599 or VVVIP 999.' });
     const active = membershipInfo(user);
     if (active && active.level === plan.level)
       return sendJson(res, 400, { error: 'You already have ' + plan.level + ' membership.' });
-    if (active && active.level === 'VVIP 599')
-      return sendJson(res, 400, { error: 'You already have VVIP 599 membership.' });
+    if (active && active.rank > plan.rank)
+      return sendJson(res, 400, { error: 'You already have ' + active.level + ' membership.' });
     if (db.membershipRequests.some(r => r.userId === user.id && r.level === plan.level && r.status === 'PENDING'))
       return sendJson(res, 400, { error: 'Your ' + plan.level + ' request is already pending with admin.' });
     const r = { id: uid('MEM'), userId: user.id, username: displayName(user), level: plan.level,
@@ -840,7 +1039,7 @@ async function api(req, res, url) {
     if (!info) return sendJson(res, 400, { error: 'You do not have an active membership.' });
     if (info.claimedToday) return sendJson(res, 400, { error: 'Today\'s membership coins are already claimed. Come back tomorrow.' });
     if (info.totalClaimed >= info.total) return sendJson(res, 400, { error: 'All membership coins are already claimed.' });
-    const amount = Math.min(info.daily, info.total - info.totalClaimed);
+    const amount = membershipClaimAmount(user.membership);
     user.membership.claimDates = user.membership.claimDates || [];
     user.membership.claimDates.push(istDate());
     user.membership.lastClaimDate = istDate();
@@ -1043,7 +1242,7 @@ async function api(req, res, url) {
         saveDb();
         return sendJson(res, 200, { ok: true, membership: null });
       }
-      if (!MEMBERSHIP_PLANS[level]) return sendJson(res, 400, { error: 'Choose VIP 299 or VVIP 599.' });
+      if (!MEMBERSHIP_PLANS[level]) return sendJson(res, 400, { error: 'Choose VIP 299, VVIP 599 or VVVIP 999.' });
       const info = grantMembership(u, level);
       db.messages.push({ id: uid('M'), userId: u.id, from: 'admin', at: now(),
         text: 'Admin has given you ' + level + ' membership. Open the Membership page to claim your daily T Coins.' });
@@ -1187,7 +1386,7 @@ async function api(req, res, url) {
     }
     if (p === '/api/admin/rounds') {
       const cur = roundInfo().id, out = [];
-      for (let i = 0; i < 30; i++) {
+      for (let i = 0; i < 10; i++) {
         const id = cur - i;
         const r = roundInfo(id * ROUND_MS + 1);
         const bets = db.predictions.filter(x => x.roundId === id);
