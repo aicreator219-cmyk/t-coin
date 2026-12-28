@@ -475,6 +475,53 @@ body.vip #helpBall .hb-lbl{color:#8a6d00}body.vvip #helpBall .hb-lbl{color:#0369
   #helpBall.dragging{animation:none}
   @keyframes helpBob{0%,100%{margin-bottom:0}50%{margin-bottom:5px}}
 }
+
+/* ===== username / badge / treasure / refer wheel / back / language ===== */
+.page-head{display:flex;align-items:center;gap:12px;margin:16px 16px 0}
+.page-head h2{margin:0;font-size:22px}
+.level-badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:12px;font-weight:800;margin-left:6px;vertical-align:middle}
+.level-badge.Bronze{background:linear-gradient(135deg,#e8b08a,#a05c2c);color:#fff}
+.level-badge.Silver{background:linear-gradient(135deg,#f1f5f9,#94a3b8);color:#334155}
+.level-badge.Gold{background:linear-gradient(135deg,#f6d365,#b8860b);color:#3a2a00}
+.lang-row{display:flex;gap:10px}
+.lang-row button{flex:1;background:var(--grey);color:var(--maroon)}
+.lang-row button.on{background:var(--maroon);color:#fff}
+html.dark .lang-row button{background:#3a2430;color:#f3e9ec}
+html.dark .lang-row button.on{background:var(--maroon2);color:#fff}
+.sheet{position:relative}
+.sheet-x{position:absolute;top:12px;right:12px;width:38px;height:38px;border-radius:50%;
+  background:var(--grey);color:var(--maroon);font-size:17px;padding:0;line-height:1;z-index:2}
+html.dark .sheet-x{background:#3a2430;color:#f3e9ec}
+.treasure-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:14px 0}
+.treasure-box{aspect-ratio:1;border-radius:16px;font-size:30px;padding:0;position:relative;
+  background:linear-gradient(160deg,#7a3a56,var(--maroon) 60%,#3c1224);color:#ffd98a;
+  box-shadow:0 6px 16px rgba(82,28,50,.3),inset 0 1px 0 rgba(255,255,255,.35)}
+.treasure-box .tb-num{position:absolute;top:5px;left:8px;font-size:11px;font-weight:800;color:#fff;opacity:.85}
+.treasure-box.open-treasure{background:linear-gradient(160deg,#f6d365,#e3b505 55%,#b8860b);color:#3a2a00}
+.treasure-box.open-bomb{background:linear-gradient(160deg,#f2797f,var(--red) 55%,#8f1d23);color:#fff}
+.treasure-box.picked{outline:3px solid var(--green);outline-offset:2px;transform:scale(1.06)}
+.treasure-box:disabled{opacity:.92}
+body.vip .treasure-box,body.vvip .treasure-box{border:1px solid rgba(255,255,255,.65)}
+html.dark .treasure-box{background:linear-gradient(160deg,#5a2c42,#3a1a2b)}
+#treasureBtn{background:linear-gradient(160deg,#22a06b,var(--green) 55%,#0f6b43);color:#fff;
+  box-shadow:0 8px 20px rgba(24,139,89,.35),inset 0 1px 0 rgba(255,255,255,.45)}
+html.dark #treasureBtn{background:linear-gradient(160deg,#22a06b,var(--green) 55%,#0f6b43);color:#fff}
+.wheel-wrap{position:relative;width:230px;height:230px;margin:16px auto}
+.wheel-pointer{position:absolute;top:-8px;left:50%;transform:translateX(-50%);z-index:3;
+  width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;
+  border-top:24px solid var(--maroon);filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
+#referWheel{width:230px;height:230px;border-radius:50%;position:relative;
+  border:8px solid var(--maroon);box-shadow:0 12px 30px rgba(82,28,50,.3);
+  background:conic-gradient(#8B5267 0 60deg,#e3b505 60deg 120deg,#188B59 120deg 180deg,#D94A50 180deg 240deg,#38bdf8 240deg 300deg,#521C32 300deg 360deg);
+  transition:transform 3.4s cubic-bezier(.12,.8,.16,1)}
+#referWheel .ws{position:absolute;left:50%;top:50%;font-weight:900;font-size:22px;color:#fff;
+  text-shadow:0 1px 3px rgba(0,0,0,.55)}
+.wheel-hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;
+  border-radius:50%;background:#fff;color:var(--maroon);display:flex;align-items:center;justify-content:center;
+  font-weight:900;font-size:12px;text-align:center;z-index:2;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+#spinBtn{background:linear-gradient(160deg,#22a06b,var(--green) 55%,#0f6b43);color:#fff}
+#spinBtn:disabled{opacity:.45}
+@media (prefers-reduced-motion:reduce){#referWheel{transition:none}}
 </style>
 </head>
 <body>
@@ -485,6 +532,7 @@ body.vip #helpBall .hb-lbl{color:#8a6d00}body.vvip #helpBall .hb-lbl{color:#0369
   <h1>T COIN</h1>
   <p class="center muted" style="margin-bottom:26px">BIG &amp; SMALL &middot; Fair Game Play</p>
   <input id="authUser" placeholder="Mobile Number or Email" autocomplete="username" inputmode="email">
+  <input id="authName" placeholder="Choose a Username" autocomplete="off" class="hidden">
   <input id="authPass" type="password" placeholder="Password" autocomplete="current-password">
   <input id="authRef" placeholder="Refer Code (optional)" autocomplete="off" class="hidden" style="text-transform:uppercase">
   <button class="btn" id="authBtn">Log In</button>
@@ -668,8 +716,36 @@ body.vip #helpBall .hb-lbl{color:#8a6d00}body.vvip #helpBall .hb-lbl{color:#0369
     </div>
   </main>
 
+  <!-- GAME PAGE: Treasure Box -->
+  <main id="page-game-treasure" class="hidden">
+    <div class="game-page-head">
+      <button class="back-btn" onclick="closeGame()">&larr; Back</button>
+      <h2>Treasure Box</h2>
+    </div>
+    <div class="game-wallet" data-wallet="treasure"><div><div class="gw-lbl">&#128179; My Wallet</div><div><span class="gw-amt wallet-amt">0</span> <span class="gw-unit">T Coins</span></div></div><span class="wallet-delta"></span></div>
+    <div class="card" id="section-treasure">
+      <div class="game-hero hero-treasure"><div class="gh-ic">&#128230;</div><div class="gh-txt"><div class="gh-name">Treasure Box</div><div class="gh-sub">10 boxes. 3 hide treasure, 7 hide a bomb. Open only one box.</div></div><div class="pay-badge">Win 3x</div></div><div class="how-box"><div class="how-title">How to Play</div><div class="how-steps"><div class="how-step"><b>1</b>Choose coins</div><div class="how-step"><b>2</b>Tap one box</div><div class="how-step"><b>3</b>Treasure wins 3x</div></div></div><div class="detail-row"><div class="detail-box"><div class="db-num">3x</div><div class="db-lbl">Win Pays</div></div><div class="detail-box"><div class="db-num">3 in 10</div><div class="db-lbl">Chance</div></div><div class="detail-box"><div class="db-num">Instant</div><div class="db-lbl">Result</div></div></div>
+      <div class="game-body" data-game="treasure">
+        <div class="chips" data-chips="treasureAmount"></div>
+        <input id="treasureAmount" type="number" min="1" value="1" inputmode="numeric">
+        <p class="muted" style="margin:-6px 0 4px">Minimum amount: 1 T Coin &middot; Treasure wins 3x, bomb loses</p>
+        <div class="treasure-grid" id="treasureGrid"></div>
+        <button class="btn" id="treasureBtn">Tap a Box to Open</button>
+        <p class="center" id="treasureResult" style="margin-top:10px;font-weight:700"></p>
+        <div class="chosen-box" id="chosen-treasure"></div>
+        <div class="pick-detail" id="detail-treasure"></div>
+      </div>
+      <div class="server-down hidden" data-down="treasure"></div>
+    </div>
+    <div class="card game-history">
+      <h2>Treasure Box &mdash; My Last 10 Games</h2>
+      <div class="list" id="hist-treasure"><div><span class="muted">Loading...</span></div></div>
+    </div>
+  </main>
+
   <!-- MEMBERSHIP -->
   <main id="page-membership" class="hidden">
+    <div class="page-head"><button class="back-btn" onclick="showMainPage('home')">&larr; Back</button><h2>Membership</h2></div>
     <div class="card" id="memberStatusCard">
       <h2>My Membership</h2>
       <div class="list" id="memberStatus"></div>
@@ -692,6 +768,7 @@ body.vip #helpBall .hb-lbl{color:#8a6d00}body.vvip #helpBall .hb-lbl{color:#0369
 
   <!-- REFER -->
   <main id="page-refer" class="hidden">
+    <div class="page-head"><button class="back-btn" onclick="showMainPage('home')">&larr; Back</button><h2>Refer &amp; Earn</h2></div>
     <div class="refer-grid">
       <div class="card refer-box wide">
         <h2>Refer &amp; Earn</h2>
@@ -719,6 +796,18 @@ body.vip #helpBall .hb-lbl{color:#8a6d00}body.vvip #helpBall .hb-lbl{color:#0369
         <div class="rb-lbl" style="text-align:center">Total Refer Earning (T Coins)</div>
       </div>
       <div class="card refer-box wide">
+        <h2>Refer Lucky Wheel</h2>
+        <p class="muted">When a friend joins with your refer code, you get <strong>1 spin</strong>. Win 0 to 5 T Coins, added to your wallet at once.</p>
+        <div class="wheel-wrap">
+          <div class="wheel-pointer"></div>
+          <div id="referWheel"></div>
+          <div class="wheel-hub">LUCKY<br>SPIN</div>
+        </div>
+        <p class="center" style="font-weight:800;color:var(--maroon)" id="spinLeft">Spins left: 0</p>
+        <button class="btn" id="spinBtn" style="margin-top:10px" disabled>Spin the Wheel</button>
+        <p class="center" id="spinResult" style="margin-top:10px;font-weight:700"></p>
+      </div>
+      <div class="card refer-box wide">
         <h2>Your Refer Link</h2>
         <p class="muted" style="margin-bottom:6px">Your Refer Code</p>
         <div class="center" style="font-size:24px;font-weight:800;letter-spacing:2px;color:var(--maroon)" id="referCode">-</div>
@@ -738,6 +827,7 @@ body.vip #helpBall .hb-lbl{color:#8a6d00}body.vvip #helpBall .hb-lbl{color:#0369
 
   <!-- WALLET -->
   <main id="page-wallet" class="hidden">
+    <div class="page-head"><button class="back-btn" onclick="showMainPage('home')">&larr; Back</button><h2>Wallet</h2></div>
     <div class="card">
       <h2>Wallet</h2>
       <div class="admin-note hidden" id="adminNote"></div>
@@ -752,11 +842,13 @@ body.vip #helpBall .hb-lbl{color:#8a6d00}body.vvip #helpBall .hb-lbl{color:#0369
 
   <!-- HISTORY -->
   <main id="page-history" class="hidden">
+    <div class="page-head"><button class="back-btn" onclick="showMainPage('home')">&larr; Back</button><h2>History</h2></div>
     <div class="card"><h2>Game History</h2><div class="list" id="histList"></div></div>
   </main>
 
   <!-- PROFILE -->
   <main id="page-profile" class="hidden">
+    <div class="page-head"><button class="back-btn" onclick="showMainPage('home')">&larr; Back</button><h2>Profile</h2></div>
     <div class="card" style="text-align:center">
       <h2>Profile Photo</h2>
       <span class="avatar lg" id="profileAvatar">T</span>
@@ -773,6 +865,22 @@ body.vip #helpBall .hb-lbl{color:#8a6d00}body.vvip #helpBall .hb-lbl{color:#0369
         <button class="switch" id="darkToggle" aria-label="Dark mode"><i></i></button></div>
       <div class="toggle-row"><span><strong>Game Sound</strong><br><span class="muted">Win, lose and button sounds</span></span>
         <button class="switch" id="soundToggle" aria-label="Game sound"><i></i></button></div>
+      <div style="padding-top:12px"><strong>Language / \u092D\u093E\u0937\u093E</strong>
+        <p class="muted" style="margin:4px 0 10px">Choose app language</p>
+        <div class="lang-row">
+          <button id="langEnBtn">English</button>
+          <button id="langHiBtn">\u0939\u093F\u0928\u094D\u0926\u0940</button>
+        </div></div>
+    </div>
+    <div class="card">
+      <h2>My Username</h2>
+      <p class="muted" style="margin-bottom:10px">This name shows on the leaderboard and in chat. Your mobile number stays hidden.</p>
+      <input id="usernameInput" placeholder="Choose a username" autocomplete="off">
+      <button class="btn" id="usernameSaveBtn">Save Username</button>
+    </div>
+    <div class="card">
+      <h2>My Level Badge</h2>
+      <div class="list" id="badgeList"></div>
     </div>
     <div class="card"><h2>Profile</h2><div class="list" id="profileList"></div></div>
     <div class="card">
@@ -806,6 +914,7 @@ body.vip #helpBall .hb-lbl{color:#8a6d00}body.vvip #helpBall .hb-lbl{color:#0369
 
 <!-- CHAT SHEET -->
 <div class="modal" id="chatModal"><div class="sheet">
+  <button class="sheet-x" id="chatCloseBtn" aria-label="Close chat">&#10005;</button>
   <h2>Support Chat</h2>
   <div class="admin-note hidden" id="adminNoteChat"></div>
   <div class="chat" id="chatBox"></div>
@@ -860,7 +969,8 @@ const post = (path, body) => api(path, {method:'POST', body:JSON.stringify(body|
 function setSignupMode(on){ signupMode = on;
   $('authBtn').textContent = signupMode ? 'Create Account' : 'Log In';
   $('authToggle').textContent = signupMode ? 'Already have an account? Log in' : 'New here? Create account';
-  $('authRef').classList.toggle('hidden', !signupMode); }
+  $('authRef').classList.toggle('hidden', !signupMode);
+  $('authName').classList.toggle('hidden', !signupMode); }
 $('authToggle').onclick = () => setSignupMode(!signupMode);
 (function(){ const ref = new URLSearchParams(location.search).get('ref');
   if(ref){ $('authRef').value = ref.trim().toUpperCase(); setSignupMode(true); } })();
@@ -868,6 +978,7 @@ $('authBtn').onclick = async () => {
   try {
     const d = await post(signupMode ? '/api/signup' : '/api/login',
       {contact:$('authUser').value, password:$('authPass').value,
+       username: signupMode ? $('authName').value.trim() : '',
        refCode: signupMode ? $('authRef').value.trim() : ''});
     me = d.user; showApp();
     if(d.welcome) toast(d.referApplied
@@ -942,9 +1053,19 @@ function renderMe(){
     '<div><span>Play 10 rounds</span><strong>'+Math.min(10,me.totalRounds)+'/10</strong></div>'+
     '<div><span>3 wins in a row</span><strong>'+Math.min(3,me.bestStreak)+'/3</strong></div>'+
     '<div><span>Reach Level 3</span><strong>'+Math.min(3,me.level)+'/3</strong></div>';
+  if(document.activeElement !== $('usernameInput')) $('usernameInput').value = me.displayName || '';
+  const bd = me.badge || {badge:null, gamesPlayed:0, nextBadge:'Bronze', gamesToNext:10};
+  $('badgeList').innerHTML =
+    '<div><span>My Badge</span><strong>' + (bd.badge ? badgeEmoji(bd.badge) + ' ' + bd.badge : 'No badge yet') + '</strong></div>' +
+    '<div><span>Games Played</span><strong>' + bd.gamesPlayed + '</strong></div>' +
+    (bd.nextBadge
+      ? '<div><span>Next Badge</span><strong>' + badgeEmoji(bd.nextBadge) + ' ' + bd.nextBadge + ' - ' + bd.gamesToNext + ' more games</strong></div>'
+      : '<div><span>Next Badge</span><strong>Top badge reached</strong></div>');
   $('profileList').innerHTML =
     '<div><span>User ID</span><strong>'+me.id+'</strong></div>'+
-    '<div><span>'+(me.contact ? 'Mobile / Email' : 'Username')+'</span><strong>'+(me.contact || me.username)+'</strong></div>'+
+    '<div><span>Username</span><strong>'+escHtml(me.username)+'</strong></div>'+
+    '<div><span>Mobile / Email</span><strong>'+(me.contact || '-')+'</strong></div>'+
+    '<div><span>Level Badge</span><strong>'+(bd.badge ? badgeEmoji(bd.badge)+' '+bd.badge : 'None yet')+'</strong></div>'+
     '<div><span>Balance</span><strong>'+me.balance+' T Coins</strong></div>'+
     '<div><span>Total Rounds</span><strong>'+me.totalRounds+'</strong></div>'+
     '<div><span>Total Wins</span><strong>'+me.totalWins+'</strong></div>'+
@@ -952,6 +1073,14 @@ function renderMe(){
     '<div><span>Account Status</span><strong>'+me.status+'</strong></div>'+
     '<div><span>Joined</span><strong>'+new Date(me.createdAt).toLocaleDateString()+'</strong></div>';
 }
+function badgeEmoji(name){ return name==='Gold' ? '\uD83E\uDD47' : name==='Silver' ? '\uD83E\uDD48' : name==='Bronze' ? '\uD83E\uDD49' : ''; }
+$('usernameSaveBtn').onclick = async () => {
+  try {
+    const d = await post('/api/profile/username', {username: $('usernameInput').value.trim()});
+    me = d.user; renderMe(); refreshLists();
+    toast('Username saved: ' + me.username);
+  } catch(e){ toast(e.message); }
+};
 async function refreshMe(){ try{ me = (await api('/api/me')).user; renderMe(); }catch(e){} }
 
 /* game */
@@ -1050,6 +1179,8 @@ function renderGameHistories(h){
   $('hist-coinflip').innerHTML = gameHistoryRows(coinflip, p => 'Pick: ' + p.pick);
   $('hist-dice').innerHTML = gameHistoryRows(dice, p => 'Pick: ' + p.pick);
   $('hist-numberguess').innerHTML = gameHistoryRows(numberguess, p => 'Round #' + p.roundId + ' &middot; Pick: Number ' + p.number);
+  const treasure = gh.treasure || byAt((h.plays||[]).filter(p => p.game === 'treasure'));
+  $('hist-treasure').innerHTML = gameHistoryRows(treasure, p => 'Pick: Box ' + p.pick);
 }
 async function refreshLists(){
   try {
@@ -1064,7 +1195,7 @@ async function refreshLists(){
         (p.settled ? 'Result: '+p.result : 'Waiting for result')+'</span></span>'+
         (p.settled ? '<span class="'+(p.won?'pos':'neg')+'">'+(p.won?'You Win +'+p.payout:'You Lose -'+p.amount)+'</span>' : '<span class="muted">Live</span>')+'</div>'})))
       .concat((h.plays||[]).map(p => ({at:p.at, html:
-        '<div><span>'+(p.game==='coinflip'?'Coin Flip':'Dice Roll')+' - '+p.pick+' ('+p.amount+')<br><span class="muted">Result: '+p.result+'</span></span>'+
+        '<div><span>'+(p.game==='coinflip'?'Coin Flip':p.game==='treasure'?'Treasure Box':'Dice Roll')+' - '+(p.game==='treasure'?'Box ':'')+p.pick+' ('+p.amount+')<br><span class="muted">Result: '+p.result+'</span></span>'+
         '<span class="'+(p.won?'pos':'neg')+'">'+(p.won?'You Win +'+p.payout:'You Lose -'+p.amount)+'</span></div>'})))
       .concat((h.numberBets||[]).map(p => ({at:p.at, html:
         '<div><span>Number Guess Round #'+p.roundId+' - Number '+p.number+' ('+p.amount+')<br><span class="muted">'+
@@ -1076,7 +1207,7 @@ async function refreshLists(){
     renderGameHistories(h);
     const lb = await api('/api/leaderboard');
     $('leaderboard').innerHTML = lb.leaderboard.length ? lb.leaderboard.map(r =>
-      '<div><span class="lb-row">'+avatarHtml(r.photo, r.username, 'sm')+'<span class="'+(r.tier==='vip'?'lb-vip':r.tier==='vvip'?'lb-vvip':'')+'">#'+r.rank+' '+(r.membership?'\u265B ':'')+escHtml(r.username)+(r.membership?' ('+r.membership+')':'')+'</span></span><strong>'+r.balance+' T Coins</strong></div>').join('')
+      '<div><span class="lb-row">'+avatarHtml(r.photo, r.username, 'sm')+'<span class="'+(r.tier==='vip'?'lb-vip':r.tier==='vvip'?'lb-vvip':'')+'">#'+r.rank+' '+(r.membership?'\u265B ':'')+escHtml(r.username)+(r.membership?' ('+r.membership+')':'')+(r.badge?' <span class="level-badge '+r.badge+'">'+badgeEmoji(r.badge)+' '+r.badge+'</span>':'')+'</span></span><strong>'+r.balance+' T Coins</strong></div>').join('')
       : '<div><span class="muted">No players yet.</span></div>';
   } catch(e){}
 }
@@ -1152,13 +1283,15 @@ const detailState = {
   bigsmall:{pick:'Not chosen yet', status:'Choose BIG or SMALL to play.', cls:''},
   coinflip:{pick:'HEAD', status:'Ready. Tap FLIP to play.', cls:''},
   dice:{pick:'Number 1', status:'Ready. Tap ROLL to play.', cls:''},
-  numberguess:{pick:'Number 1', status:'Pick a number and place your bet.', cls:''}
+  numberguess:{pick:'Number 1', status:'Pick a number and place your bet.', cls:''},
+  treasure:{pick:'Not chosen yet', status:'Tap one box to open it.', cls:''}
 };
 const DETAIL_CFG = {
   bigsmall:{input:'betAmount', mult:2},
   coinflip:{input:'coinAmount', mult:2},
   dice:{input:'diceAmount', mult:3},
-  numberguess:{input:'numAmount', mult:10}
+  numberguess:{input:'numAmount', mult:10},
+  treasure:{input:'treasureAmount', mult:3}
 };
 function renderDetails(){
   Object.keys(DETAIL_CFG).forEach(key => {
@@ -1189,7 +1322,7 @@ function setDetail(key, pick, status, cls){
   detailState[key].cls = cls || '';
   renderDetails();
 }
-['betAmount','coinAmount','diceAmount','numAmount'].forEach(id =>
+['betAmount','coinAmount','diceAmount','numAmount','treasureAmount'].forEach(id =>
   $(id).addEventListener('input', renderDetails));
 
 /* extra games */
@@ -1197,12 +1330,13 @@ const GAME_INFO = [
   {key:'bigsmall', name:'BIG & SMALL', icon:'\u25B2\u25BC', sub:'Win 2x', target:'page-home'},
   {key:'coinflip', name:'Coin Flip', icon:'\uD83E\uDE99', sub:'HEAD / TAIL', pay:'Win 2x', how:'Pick a side, flip the coin, instant result.', target:'page-game-coinflip'},
   {key:'dice', name:'Dice Roll', icon:'\uD83C\uDFB2', sub:'Number 1, 2 or 3', pay:'Win 3x', how:'Pick your number and roll the dice.', target:'page-game-dice'},
-  {key:'numberguess', name:'Number Guess', icon:'<svg class="ng-logo" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50.0" cy="13.0" r="10.5" class="ng-dot"/><text x="50.0" y="16.2" class="ng-num">1</text><circle cx="71.7" cy="20.1" r="10.5" class="ng-dot"/><text x="71.7" y="23.3" class="ng-num">2</text><circle cx="85.2" cy="38.6" r="10.5" class="ng-dot"/><text x="85.2" y="41.8" class="ng-num">3</text><circle cx="85.2" cy="61.4" r="10.5" class="ng-dot"/><text x="85.2" y="64.6" class="ng-num">4</text><circle cx="71.7" cy="79.9" r="10.5" class="ng-dot"/><text x="71.7" y="83.1" class="ng-num">5</text><circle cx="50.0" cy="87.0" r="10.5" class="ng-dot"/><text x="50.0" y="90.2" class="ng-num">6</text><circle cx="28.3" cy="79.9" r="10.5" class="ng-dot"/><text x="28.3" y="83.1" class="ng-num">7</text><circle cx="14.8" cy="61.4" r="10.5" class="ng-dot"/><text x="14.8" y="64.6" class="ng-num">8</text><circle cx="14.8" cy="38.6" r="10.5" class="ng-dot"/><text x="14.8" y="41.8" class="ng-num">9</text><circle cx="28.3" cy="20.1" r="10.5" class="ng-dot"/><text x="28.3" y="23.3" class="ng-num">10</text><circle cx="50" cy="50" r="21" class="ng-core"/><text x="50" y="59" class="ng-q">?</text></svg>', sub:'Exact number wins', pay:'Win 10x', how:'Guess the round number from 1 to 10.', target:'page-game-numberguess', title:'Number Guess'}
+  {key:'numberguess', name:'Number Guess', icon:'<svg class="ng-logo" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50.0" cy="13.0" r="10.5" class="ng-dot"/><text x="50.0" y="16.2" class="ng-num">1</text><circle cx="71.7" cy="20.1" r="10.5" class="ng-dot"/><text x="71.7" y="23.3" class="ng-num">2</text><circle cx="85.2" cy="38.6" r="10.5" class="ng-dot"/><text x="85.2" y="41.8" class="ng-num">3</text><circle cx="85.2" cy="61.4" r="10.5" class="ng-dot"/><text x="85.2" y="64.6" class="ng-num">4</text><circle cx="71.7" cy="79.9" r="10.5" class="ng-dot"/><text x="71.7" y="83.1" class="ng-num">5</text><circle cx="50.0" cy="87.0" r="10.5" class="ng-dot"/><text x="50.0" y="90.2" class="ng-num">6</text><circle cx="28.3" cy="79.9" r="10.5" class="ng-dot"/><text x="28.3" y="83.1" class="ng-num">7</text><circle cx="14.8" cy="61.4" r="10.5" class="ng-dot"/><text x="14.8" y="64.6" class="ng-num">8</text><circle cx="14.8" cy="38.6" r="10.5" class="ng-dot"/><text x="14.8" y="41.8" class="ng-num">9</text><circle cx="28.3" cy="20.1" r="10.5" class="ng-dot"/><text x="28.3" y="23.3" class="ng-num">10</text><circle cx="50" cy="50" r="21" class="ng-core"/><text x="50" y="59" class="ng-q">?</text></svg>', sub:'Exact number wins', pay:'Win 10x', how:'Guess the round number from 1 to 10.', target:'page-game-numberguess', title:'Number Guess'},
+  {key:'treasure', name:'Treasure Box', icon:'\uD83D\uDCE6', sub:'3 treasure, 7 bomb', pay:'Win 3x', how:'Open one of 10 boxes. Treasure wins 3x.', target:'page-game-treasure', title:'Treasure Box'}
 ];
-let gamesOn = {bigsmall:true, coinflip:true, dice:true, numberguess:true};
+let gamesOn = {bigsmall:true, coinflip:true, dice:true, numberguess:true, treasure:true};
 let coinPick = 'HEAD', dicePick = 1, numPick = 1, playing = false;
 const MAIN_PAGES = ['home','membership','refer','wallet','history','profile'];
-const GAME_PAGES = ['coinflip','dice','numberguess'];
+const GAME_PAGES = ['coinflip','dice','numberguess','treasure'];
 function showMainPage(page){
   MAIN_PAGES.forEach(p => $('page-'+p).classList.toggle('hidden', p !== page));
   GAME_PAGES.forEach(k => $('page-game-'+k).classList.add('hidden'));
@@ -1221,6 +1355,7 @@ function openGame(key){
 }
 function closeGame(){ showMainPage('home'); refreshLists(); }
 window.openGame = openGame;
+window.showMainPage = showMainPage;
 window.closeGame = closeGame;
 window.scrollToGame = openGame;
 let lastGamesJson = '';
@@ -1267,7 +1402,7 @@ function makeChips(inputId){
     box.appendChild(b);
   });
 }
-['coinAmount','diceAmount','numAmount'].forEach(makeChips);
+['coinAmount','diceAmount','numAmount','treasureAmount'].forEach(makeChips);
 document.querySelectorAll('#coinPicks button').forEach(b => b.onclick = () => {
   coinPick = b.dataset.pick; setDetail('coinflip', coinPick, 'Ready. Tap FLIP to play.');
   document.querySelectorAll('#coinPicks button').forEach(x => x.classList.toggle('on', x === b));
@@ -1378,6 +1513,63 @@ async function refreshGames(){
   } catch(e){}
 }
 
+/* treasure box */
+let treasurePlaying = false;
+(function buildTreasure(){
+  const grid = $('treasureGrid');
+  for(let n = 1; n <= 10; n++){
+    const b = document.createElement('button');
+    b.className = 'treasure-box'; b.dataset.box = n;
+    b.innerHTML = '<span class="tb-num">' + n + '</span><span class="tb-ic">\uD83D\uDCE6</span>';
+    b.onclick = () => playTreasure(n);
+    grid.appendChild(b);
+  }
+})();
+function resetTreasureBoxes(){
+  document.querySelectorAll('.treasure-box').forEach(b => {
+    b.classList.remove('open-treasure','open-bomb','picked');
+    b.querySelector('.tb-ic').textContent = '\uD83D\uDCE6';
+    b.disabled = false;
+  });
+}
+async function playTreasure(box){
+  if(treasurePlaying) return;
+  const amount = Math.floor(Number($('treasureAmount').value));
+  if(!amount || amount < 1){ toast('Minimum amount is 1 T Coin.'); return; }
+  treasurePlaying = true;
+  resetTreasureBoxes();
+  setDetail('treasure', 'Box ' + box, 'Opening box ' + box + '...');
+  $('treasureResult').textContent = '';
+  try {
+    if(me && amount <= me.balance) setWallet(me.balance - amount);
+    const d = await post('/api/play/treasure', {box, amount, requestId: newRequestId()});
+    const treasure = new Set(d.treasureBoxes || []);
+    document.querySelectorAll('.treasure-box').forEach(b => {
+      const n = Number(b.dataset.box);
+      b.classList.add(treasure.has(n) ? 'open-treasure' : 'open-bomb');
+      if(n === box) b.classList.add('picked');
+      b.querySelector('.tb-ic').textContent = treasure.has(n) ? '\uD83D\uDC8E' : '\uD83D\uDCA3';
+      b.disabled = true;
+    });
+    $('treasureResult').textContent = d.won
+      ? 'Treasure found! You Win +' + d.payout + ' T Coins'
+      : 'Bomb! You Lose -' + d.amount + ' T Coins';
+    $('treasureResult').style.color = d.won ? 'var(--green)' : 'var(--red)';
+    setDetail('treasure', 'Box ' + box,
+      'Result: ' + d.result + '. ' + (d.won ? 'You Win +' + d.payout + ' T Coins.' : 'You Lose -' + d.amount + ' T Coins.'),
+      d.won ? 'pd-win' : 'pd-lose');
+    if(typeof d.balance === 'number') setWallet(d.balance);
+    playSound(d.won ? 'win' : 'lose');
+    refreshMe(); refreshLists(); loadNotifications();
+    setTimeout(resetTreasureBoxes, 4000);
+  } catch(e){
+    setDetail('treasure', 'Box ' + box, 'Not played. ' + e.message, 'pd-lose');
+    toast(e.message); refreshGames(); refreshMe();
+  }
+  treasurePlaying = false;
+}
+$('treasureBtn').onclick = () => toast('Tap any one box above to open it.');
+
 /* wallet / chat */
 async function loadAnnouncement(){
   try {
@@ -1436,6 +1628,7 @@ $('chatPhoto').addEventListener('change', async () => {
     $('chatText').value = ''; loadChat();
   } catch(e){ toast(e.message); }
 });
+$('chatCloseBtn').onclick = () => $('chatModal').classList.remove('open');
 document.querySelectorAll('[data-close]').forEach(b =>
   b.onclick = () => b.closest('.modal').classList.remove('open'));
 
@@ -1453,6 +1646,8 @@ async function loadRefer(){
     $('referGiftText').textContent = d.giftPaid
       ? 'Gift received: +' + d.giftAmount + ' T Coins'
       : 'Progress: ' + d.giftProgress + '/' + d.giftAt + ' completed refers - get +' + d.giftAmount + ' T Coins gift';
+    $('spinLeft').textContent = 'Spins left: ' + (d.spinsAvailable || 0);
+    $('spinBtn').disabled = !(d.spinsAvailable > 0);
     $('referList').innerHTML = d.referred.length ? d.referred.map(r =>
       '<div><span>' + r.name + ' (' + r.id + ')<br><span class="muted">Joined ' +
       new Date(r.joinedAt).toLocaleDateString() + ' &middot; Games ' + r.games + '/' + r.gamesNeeded + '</span></span>' +
@@ -1461,6 +1656,43 @@ async function loadRefer(){
       : '<div><span class="muted">No refers yet. Share your link with friends.</span></div>';
   } catch(e){}
 }
+/* refer lucky wheel */
+const WHEEL_SEGMENTS = [0, 3, 1, 5, 2, 4];
+let wheelDeg = 0, spinning = false;
+(function buildWheel(){
+  const w = $('referWheel');
+  WHEEL_SEGMENTS.forEach((v, i) => {
+    const a = i * 60 + 30;
+    const sp = document.createElement('span');
+    sp.className = 'ws'; sp.textContent = v;
+    sp.style.transform = 'translate(-50%,-50%) rotate(' + a + 'deg) translateY(-84px) rotate(' + (-a) + 'deg)';
+    w.appendChild(sp);
+  });
+})();
+$('spinBtn').onclick = async () => {
+  if(spinning) return; spinning = true; $('spinBtn').disabled = true;
+  $('spinResult').textContent = 'Wheel is spinning...';
+  try {
+    const d = await post('/api/refer/spin', {requestId: newRequestId()});
+    const target = -(d.segment * 60 + 30);
+    const delta = 360 * 5 + (((target - wheelDeg) % 360) + 360) % 360;
+    wheelDeg += delta;
+    $('referWheel').style.transform = 'rotate(' + wheelDeg + 'deg)';
+    setTimeout(() => {
+      $('spinResult').textContent = d.amount > 0
+        ? 'You won +' + d.amount + ' T Coins!'
+        : 'Landed on 0. Better luck next time.';
+      $('spinResult').style.color = d.amount > 0 ? 'var(--green)' : 'var(--red)';
+      if(typeof d.balance === 'number') setWallet(d.balance);
+      playSound(d.amount > 0 ? 'win' : 'lose');
+      spinning = false;
+      loadRefer(); refreshMe(); refreshLists(); loadNotifications();
+    }, 3550);
+  } catch(e){
+    $('spinResult').textContent = '';
+    toast(e.message); spinning = false; loadRefer();
+  }
+};
 async function copyText(text){
   try { await navigator.clipboard.writeText(text); return true; }
   catch(e){
@@ -1681,13 +1913,176 @@ function placeHelpBall(){
       const r = b.getBoundingClientRect();
       try { localStorage.setItem('tcoin_help_pos', JSON.stringify({x:r.left, y:r.top})); } catch(e){}
     } else {
-      openChat('');
+      if($('chatModal').classList.contains('open')) $('chatModal').classList.remove('open');
+      else openChat('');
     }
   };
   b.addEventListener('pointerup', end);
   b.addEventListener('pointercancel', () => { dragging=false; b.classList.remove('dragging'); });
   addEventListener('resize', placeHelpBall);
 })();
+
+
+/* ===== language: English / Hindi (Devanagari), choice remembered ===== */
+const I18N_HI = {
+'Home':'होम','Membership':'मेंबरशिप','Refer':'रेफर','Wallet':'वॉलेट','History':'इतिहास','Profile':'प्रोफ़ाइल',
+'Back':'वापस','← Back':'← वापस','Log In':'लॉग इन','Create Account':'अकाउंट बनाएं',
+'New here? Create account':'नए हैं? अकाउंट बनाएं','Already have an account? Log in':'पहले से अकाउंट है? लॉग इन करें',
+'New users get 10 free T Coins.':'नए यूज़र को 10 मुफ़्त T Coins मिलते हैं।',
+'T Coins are virtual game coins only.':'T Coins सिर्फ़ वर्चुअल गेम कॉइन हैं।',
+'Fair Game Play':'फेयर गेम प्ले','T Coin Balance':'T Coin बैलेंस','Win Streak':'जीत की लड़ी',
+'My Wallet':'मेरा वॉलेट','T Coins':'T Coins','How to Play':'कैसे खेलें','Win Pays':'जीत पर मिलेगा',
+'Chance':'मौका','Minimum':'कम से कम','Instant':'तुरंत','Result':'रिज़ल्ट','Round':'राउंड','Status':'स्थिति',
+'Open':'खुला','Locked':'बंद','Maintenance':'रखरखाव','More Games':'और गेम','Play Now':'अभी खेलें','View':'देखें',
+'LIVE':'लाइव','Server Down':'सर्वर डाउन','Server Down — Play Next Game':'सर्वर डाउन — अगला गेम खेलें',
+'Coin Flip':'कॉइन फ्लिप','Dice Roll':'डाइस रोल','Number Guess':'नंबर गेस','Treasure Box':'ख़ज़ाना बॉक्स',
+'Win 2x':'जीत 2x','Win 3x':'जीत 3x','Win 10x':'जीत 10x','HEAD / TAIL':'हेड / टेल',
+'Number 1, 2 or 3':'नंबर 1, 2 या 3','Exact number wins':'सही नंबर पर जीत',
+'Pick a side, flip the coin, instant result.':'एक तरफ चुनें, सिक्का उछालें, तुरंत रिज़ल्ट।',
+'Pick your number and roll the dice.':'अपना नंबर चुनें और पासा घुमाएं।',
+'Guess the round number from 1 to 10.':'1 से 10 में राउंड का नंबर सोचें।',
+'Open one of 10 boxes. Treasure wins 3x.':'10 बॉक्स में से एक खोलें। ख़ज़ाने पर 3x मिलेगा।',
+'3 treasure, 7 bomb':'3 ख़ज़ाना, 7 बम','Choose coins':'कॉइन चुनें','Tap BIG or SMALL':'BIG या SMALL दबाएं',
+'Result in 2 minutes':'2 मिनट में रिज़ल्ट','Pick HEAD or TAIL':'हेड या टेल चुनें','Tap FLIP':'FLIP दबाएं',
+'Pick 1, 2 or 3':'1, 2 या 3 चुनें','Tap ROLL':'ROLL दबाएं','Pick a number 1-10':'1-10 में नंबर चुनें',
+'Tap one box':'एक बॉक्स दबाएं','Treasure wins 3x':'ख़ज़ाने पर 3x',
+'New round every 2 minutes. Pick a side before the timer ends.':'हर 2 मिनट में नया राउंड। टाइमर ख़त्म होने से पहले एक तरफ चुनें।',
+'Pick HEAD or TAIL. Play any time, no waiting for a round.':'हेड या टेल चुनें। कभी भी खेलें, राउंड का इंतज़ार नहीं।',
+'Pick 1, 2 or 3. The dice shows only 1, 2 or 3.':'1, 2 या 3 चुनें। पासे पर सिर्फ़ 1, 2 या 3 आता है।',
+'One number from 1 to 10 every round. Exact number wins big.':'हर राउंड में 1 से 10 का एक नंबर। सही नंबर पर बड़ी जीत।',
+'10 boxes. 3 hide treasure, 7 hide a bomb. Open only one box.':'10 बॉक्स। 3 में ख़ज़ाना, 7 में बम। सिर्फ़ एक बॉक्स खोलें।',
+'Minimum amount: 1 T Coin · Win gets 2x':'कम से कम: 1 T Coin · जीत पर 2x',
+'Minimum amount: 1 T Coin · Correct side wins 2x':'कम से कम: 1 T Coin · सही तरफ पर 2x',
+'Minimum amount: 1 T Coin · Correct number wins 3x':'कम से कम: 1 T Coin · सही नंबर पर 3x',
+'Minimum amount: 1 T Coin · Exact number wins 10x':'कम से कम: 1 T Coin · सही नंबर पर 10x',
+'Minimum amount: 1 T Coin · Treasure wins 3x, bomb loses':'कम से कम: 1 T Coin · ख़ज़ाने पर 3x, बम पर हार',
+'Fair Game Play · 50/50 · Result is locked before the round starts. No bet can change it.':'फेयर गेम प्ले · 50/50 · रिज़ल्ट राउंड शुरू होने से पहले लॉक होता है। कोई बेट उसे बदल नहीं सकती।',
+'Place Bet':'बेट लगाएं','Tap a Box to Open':'खोलने के लिए बॉक्स दबाएं',
+'My Last 10 Games':'मेरे पिछले 10 गेम','Last 10 Results':'पिछले 10 रिज़ल्ट','Last 10 Numbers':'पिछले 10 नंबर',
+'Loading...':'लोड हो रहा है...','No games played yet.':'अभी कोई गेम नहीं खेला।',
+'Bonuses':'बोनस','Play 5 days in a row to get +10 T Coins.':'लगातार 5 दिन खेलें और +10 T Coins पाएं।',
+'Claim +10 T Coins':' +10 T Coins लें','Missions':'मिशन','Leaderboard':'लीडरबोर्ड','No players yet.':'अभी कोई खिलाड़ी नहीं।',
+'Win 5 rounds total':'कुल 5 राउंड जीतें','Play 10 rounds':'10 राउंड खेलें','3 wins in a row':'लगातार 3 जीत',
+'Reach Level 3':'लेवल 3 तक पहुंचें','Level':'लेवल',
+'My Membership':'मेरी मेंबरशिप','No active membership. Request VIP 299 or VVIP 599 below.':'कोई मेंबरशिप नहीं है। नीचे VIP 299 या VVIP 599 मांगें।',
+'Days Left':'बचे दिन','Daily Claim':'रोज़ का क्लेम','Total Claimed':'कुल लिया','Today\'s Claim':'आज का क्लेम',
+'Claimed':'ले लिया','Not claimed yet':'अभी नहीं लिया','Request VIP 299':'VIP 299 मांगें','Request VVIP 599':'VVIP 599 मांगें',
+'Send a request and chat with admin. Membership starts after admin approves it.':'रिक्वेस्ट भेजें और एडमिन से चैट करें। एडमिन के अप्रूव करने पर मेंबरशिप शुरू होगी।',
+'Gold theme, king crown on your ID and buttons, gold name on the leaderboard.':'गोल्ड थीम, आपकी ID और बटन पर राजा का ताज, लीडरबोर्ड में सुनहरा नाम।',
+'Diamond theme, diamond crown and shine animation, diamond name on the leaderboard.':'डायमंड थीम, हीरे का ताज और चमक, लीडरबोर्ड में हीरे जैसा नाम।',
+'Refer & Earn':'रेफर करें और कमाएं','Total People Referred':'कुल रेफर किए लोग','Completed':'पूरे हुए','Pending':'बाकी',
+'10-Refer Gift Progress':'10-रेफर गिफ़्ट प्रोग्रेस','Total Refer Earning (T Coins)':'कुल रेफर कमाई (T Coins)',
+'Your Refer Link':'आपका रेफर लिंक','Your Refer Code':'आपका रेफर कोड','Copy Link':'लिंक कॉपी करें','Share':'शेयर करें',
+'Referred People':'रेफर किए लोग','No refers yet. Share your link with friends.':'अभी कोई रेफर नहीं। अपना लिंक दोस्तों को भेजें।',
+'Refer Lucky Wheel':'रेफर लकी व्हील','Spin the Wheel':'व्हील घुमाएं','Wheel is spinning...':'व्हील घूम रहा है...',
+'Add Coin':'कॉइन जोड़ें','T Out Coin':'T आउट कॉइन','Transactions':'लेन-देन','No transactions yet.':'अभी कोई लेन-देन नहीं।',
+'Add Coin sends a request and opens chat with admin. T Out Coin opens chat with admin directly.':'Add Coin से रिक्वेस्ट जाती है और एडमिन चैट खुलती है। T Out Coin से सीधे एडमिन चैट खुलती है।',
+'Game History':'गेम इतिहास','Profile Photo':'प्रोफ़ाइल फोटो','Add / Change Photo':'फोटो लगाएं / बदलें',
+'Remove Photo':'फोटो हटाएं','Your photo shows in the header, leaderboard and chat.':'आपकी फोटो ऊपर, लीडरबोर्ड और चैट में दिखती है।',
+'Settings':'सेटिंग','Dark Mode':'डार्क मोड','Easy on the eyes at night':'रात को आंखों को आराम',
+'Game Sound':'गेम आवाज़','Win, lose and button sounds':'जीत, हार और बटन की आवाज़',
+'Choose app language':'ऐप की भाषा चुनें','My Username':'मेरा यूज़रनेम','Save Username':'यूज़रनेम सेव करें',
+'This name shows on the leaderboard and in chat. Your mobile number stays hidden.':'यह नाम लीडरबोर्ड और चैट में दिखेगा। आपका मोबाइल नंबर छिपा रहेगा।',
+'My Level Badge':'मेरा लेवल बैज','My Badge':'मेरा बैज','No badge yet':'अभी बैज नहीं','Games Played':'खेले गए गेम',
+'Next Badge':'अगला बैज','Top badge reached':'सबसे बड़ा बैज मिल गया','None yet':'अभी नहीं',
+'User ID':'यूज़र ID','Username':'यूज़रनेम','Mobile / Email':'मोबाइल / ईमेल','Balance':'बैलेंस',
+'Total Rounds':'कुल राउंड','Total Wins':'कुल जीत','Account Status':'अकाउंट स्थिति','Joined':'जुड़े',
+'Change Password':'पासवर्ड बदलें','Log Out':'लॉग आउट','Support Chat':'सपोर्ट चैट','Photo':'फोटो','Send':'भेजें',
+'Close':'बंद करें','Cancel':'रद्द करें','Notifications':'नोटिफ़िकेशन','Mark All Read':'सभी पढ़े हुए करें',
+'No notifications yet.':'अभी कोई नोटिफ़िकेशन नहीं।','Photos are deleted automatically after 2 days.':'फोटो 2 दिन बाद अपने आप हट जाती हैं।',
+'No messages yet. Say hello to admin.':'अभी कोई मैसेज नहीं। एडमिन को हेलो कहें।',
+'Add T Coins':'T Coins जोड़ें','Send Request & Chat with Admin':'रिक्वेस्ट भेजें और एडमिन से चैट करें',
+'Play Next Round':'अगला राउंड खेलें','Your Game Detail':'आपके गेम की जानकारी','You Chose':'आपने चुना',
+'Coins Placed':'लगाए कॉइन','If You Win':'जीतने पर मिलेगा','Choose your pick to play':'खेलने के लिए अपना चुनाव करें',
+'Not chosen yet':'अभी नहीं चुना','Choose BIG or SMALL to play.':'खेलने के लिए BIG या SMALL चुनें।',
+'Ready. Tap FLIP to play.':'तैयार। खेलने के लिए FLIP दबाएं।','Ready. Tap ROLL to play.':'तैयार। खेलने के लिए ROLL दबाएं।',
+'Pick a number and place your bet.':'नंबर चुनें और बेट लगाएं।','Tap one box to open it.':'खोलने के लिए एक बॉक्स दबाएं।',
+'Bet placed. Waiting for result.':'बेट लग गई। रिज़ल्ट का इंतज़ार करें।','Waiting for result':'रिज़ल्ट का इंतज़ार',
+'Live':'लाइव','HELP':'मदद','LUCKY':'लकी','SPIN':'स्पिन',
+'Mobile Number or Email':'मोबाइल नंबर या ईमेल','Password':'पासवर्ड','Choose a Username':'यूज़रनेम चुनें',
+'Refer Code (optional)':'रेफर कोड (वैकल्पिक)','Write a message...':'मैसेज लिखें...',
+'How many T Coins?':'कितने T Coins?','Current password':'अभी का पासवर्ड','New password':'नया पासवर्ड',
+'Choose a username':'यूज़रनेम चुनें'
+};
+const I18N_PATTERNS = [
+  [/^Progress: (\d+)\/(\d+) days$/, m => 'प्रोग्रेस: ' + m[1] + '/' + m[2] + ' दिन'],
+  [/^Progress: (\d+)\/(\d+) completed refers - get \+(\d+) T Coins gift$/, m => 'प्रोग्रेस: ' + m[1] + '/' + m[2] + ' रेफर पूरे - +' + m[3] + ' T Coins गिफ़्ट पाएं'],
+  [/^Gift received: \+(\d+) T Coins$/, m => 'गिफ़्ट मिला: +' + m[1] + ' T Coins'],
+  [/^Spins left: (\d+)$/, m => 'बचे स्पिन: ' + m[1]],
+  [/^You Win \+(\d+)( T Coins)?$/, m => 'आप जीते +' + m[1] + (m[2] ? ' T Coins' : '')],
+  [/^You Lose -(\d+)( T Coins)?$/, m => 'आप हारे -' + m[1] + (m[2] ? ' T Coins' : '')],
+  [/^You chose: (.+) · (\d+) T Coins · Win (\d+)$/, m => 'आपने चुना: ' + m[1] + ' · ' + m[2] + ' T Coins · जीत ' + m[3]],
+  [/^Your pick: (.+)$/, m => 'आपका चुनाव: ' + m[1]],
+  [/^Result: (.+)$/, m => 'रिज़ल्ट: ' + m[1]],
+  [/^Pick: (.+)$/, m => 'चुनाव: ' + m[1]],
+  [/^Box (\d+)$/, m => 'बॉक्स ' + m[1]],
+  [/^Number (\d+)$/, m => 'नंबर ' + m[1]],
+  [/^(\d+) T Coins$/, m => m[1] + ' T Coins'],
+  [/^(\d+) days$/, m => m[1] + ' दिन'],
+  [/^Claim (\d+) T Coins for Today$/, m => 'आज के ' + m[1] + ' T Coins लें'],
+  [/^Today's Coins Claimed$/, () => 'आज के कॉइन ले लिए'],
+  [/^Joined (.+) · Games (\d+)\/(\d+)$/, m => 'जुड़े ' + m[1] + ' · गेम ' + m[2] + '/' + m[3]],
+  [/^Pending (\d+)\/(\d+)$/, m => 'बाकी ' + m[1] + '/' + m[2]],
+  [/^\+(\d+) received$/, m => '+' + m[1] + ' मिला'],
+  [/^(.+) - (\d+) more games$/, m => m[1] + ' - ' + m[2] + ' गेम और']
+];
+let appLang = 'en';
+try { appLang = localStorage.getItem('tcoin_lang') === 'hi' ? 'hi' : 'en'; } catch(e){}
+const origText = new WeakMap(), origPh = new WeakMap();
+let translating = false;
+function translateString(orig){
+  const t = orig.trim();
+  if(!t) return orig;
+  let out = null;
+  if(I18N_HI[t]) out = I18N_HI[t];
+  else for(const [re, fn] of I18N_PATTERNS){ const m = t.match(re); if(m){ out = fn(m); break; } }
+  if(out === null) return orig;
+  return orig.replace(t, out);
+}
+function translateTree(root){
+  if(translating || !root) return;
+  translating = true;
+  try {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: n => (n.parentElement && ['SCRIPT','STYLE','TEXTAREA'].includes(n.parentElement.tagName))
+        ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+    const nodes = [];
+    while(walker.nextNode()) nodes.push(walker.currentNode);
+    for(const n of nodes){
+      if(!origText.has(n)) origText.set(n, n.nodeValue);
+      const orig = origText.get(n);
+      const next = appLang === 'hi' ? translateString(orig) : orig;
+      if(n.nodeValue !== next) n.nodeValue = next;
+    }
+    root.querySelectorAll && root.querySelectorAll('input[placeholder]').forEach(el => {
+      if(!origPh.has(el)) origPh.set(el, el.getAttribute('placeholder'));
+      const orig = origPh.get(el);
+      el.setAttribute('placeholder', appLang === 'hi' ? translateString(orig) : orig);
+    });
+  } catch(e){}
+  translating = false;
+}
+function applyLang(l){
+  appLang = l === 'hi' ? 'hi' : 'en';
+  try { localStorage.setItem('tcoin_lang', appLang); } catch(e){}
+  document.documentElement.lang = appLang === 'hi' ? 'hi' : 'en';
+  $('langEnBtn').classList.toggle('on', appLang === 'en');
+  $('langHiBtn').classList.toggle('on', appLang === 'hi');
+  translateTree(document.body);
+}
+$('langEnBtn').onclick = () => applyLang('en');
+$('langHiBtn').onclick = () => applyLang('hi');
+new MutationObserver(muts => {
+  if(translating || appLang !== 'hi') return;
+  for(const m of muts){
+    if(m.type === 'characterData'){
+      // dynamic English text replaced a translated node: treat as new original
+      if(!/[\u0900-\u097F]/.test(m.target.nodeValue || '')) origText.set(m.target, m.target.nodeValue);
+    }
+  }
+  translateTree(document.body);
+}).observe(document.body, {childList:true, subtree:true, characterData:true});
+applyLang(appLang);
 
 /* boot */
 (async () => {

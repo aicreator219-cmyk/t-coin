@@ -38,9 +38,9 @@ function normalizeDb() {
       predictions: [], sessions: {}, adminSessions: {}, announcement: '', announcementPhoto: '',
       membershipRequests: [], adminLog: [], gamePaused: false };
   }
-  for (const k of ['users','transactions','requests','messages','predictions','membershipRequests','plays','numberBets','notifications','broadcasts']) db[k] = db[k] || [];
+  for (const k of ['users','transactions','requests','messages','predictions','membershipRequests','plays','numberBets','notifications','broadcasts','referSpinLog']) db[k] = db[k] || [];
   if (!db.gameEnabled || typeof db.gameEnabled !== 'object') db.gameEnabled = {};
-  for (const g of ['bigsmall','coinflip','dice','numberguess'])
+  for (const g of ['bigsmall','coinflip','dice','numberguess','treasure'])
     if (typeof db.gameEnabled[g] !== 'boolean') db.gameEnabled[g] = true;
   db.sessions = db.sessions || {}; db.adminSessions = db.adminSessions || {};
   if (typeof db.announcement !== 'string') db.announcement = '';
@@ -54,6 +54,9 @@ function normalizeDb() {
   const seenCodes = new Set();
   for (const u of db.users) {
     if (typeof u.photo !== 'string') u.photo = '';
+    if (typeof u.displayName !== 'string') u.displayName = '';
+    if (!Number.isFinite(u.referSpins)) u.referSpins = 0;
+    if (!Number.isFinite(u.referSpinEarning)) u.referSpinEarning = 0;
     if (!u.referCode || seenCodes.has(String(u.referCode).toUpperCase())) u.referCode = makeReferCode(seenCodes);
     seenCodes.add(String(u.referCode).toUpperCase());
   }
@@ -326,11 +329,11 @@ function settle() {
    Number Guess: pick 1-10, round result fixed before bets by HMAC with the
    server secret (same commitment pattern as BIG/SMALL), exact number pays
    10x total. No house edge, no admin result control or preview. */
-const GAME_NAMES = { bigsmall: 'BIG & SMALL', coinflip: 'Coin Flip', dice: 'Dice Roll', numberguess: 'Number Guess' };
+const GAME_NAMES = { bigsmall: 'BIG & SMALL', coinflip: 'Coin Flip', dice: 'Dice Roll', numberguess: 'Number Guess', treasure: 'Treasure Box' };
 function gameOn(g) { return !!(db.gameEnabled && db.gameEnabled[g]); }
 function gamesStatus() {
   return { bigsmall: gameOn('bigsmall'), coinflip: gameOn('coinflip'),
-    dice: gameOn('dice'), numberguess: gameOn('numberguess') };
+    dice: gameOn('dice'), numberguess: gameOn('numberguess'), treasure: gameOn('treasure') };
 }
 function numberRoundInfo(at) {
   const t = at || now();
@@ -382,13 +385,14 @@ function gameStats() {
   const today = istDate();
   const sum = (arr, f) => arr.reduce((s, x) => s + f(x), 0);
   const bs = db.predictions, cf = db.plays.filter(x => x.game === 'coinflip'),
-    dc = db.plays.filter(x => x.game === 'dice'), ng = db.numberBets;
+    dc = db.plays.filter(x => x.game === 'dice'), ng = db.numberBets,
+    tb = db.plays.filter(x => x.game === 'treasure');
   const mk = arr => ({ plays: arr.length,
     today: arr.filter(x => istDate(x.at) === today).length,
     entered: sum(arr, x => x.amount),
     paidOut: sum(arr.filter(x => x.settled !== false), x => x.payout || 0) });
   return { bigsmall: Object.assign(mk(bs), { rounds: new Set(bs.map(x => x.roundId)).size }),
-    coinflip: mk(cf), dice: mk(dc),
+    coinflip: mk(cf), dice: mk(dc), treasure: mk(tb),
     numberguess: Object.assign(mk(ng), { rounds: new Set(ng.map(x => x.roundId)).size }) };
 }
 
@@ -437,6 +441,7 @@ function grantMembership(u, level) {
    Referred user places 5 BIG/SMALL bets -> referrer gets 20 T Coins.
    10 such completed refers -> referrer gets a one-time 50 T Coin gift. */
 const REFER_BONUS = 20, REFER_GIFT = 50, REFER_GAMES = 5, REFER_GIFT_AT = 10;
+const REFER_SPIN_SEGMENTS = [0, 3, 1, 5, 2, 4]; // wheel sections, max 5
 function betCount(userId) { return db.predictions.filter(x => x.userId === userId).length; }
 function completedRefers(referrerId) {
   return db.users.filter(u => u.referredBy === referrerId && u.referBonusPaid).length;
@@ -466,12 +471,45 @@ function maskContact(u) {
   if (/^\d{10}$/.test(v)) return v.slice(0, 2) + '******' + v.slice(-2);
   return v.slice(0, 2) + '***';
 }
+function displayName(u) {
+  if (u.displayName) return u.displayName;
+  // old accounts: username may be a real name (not the contact) - show that;
+  // otherwise never expose the full mobile/email as the public name.
+  if (u.username && u.username !== u.contact && !normalizeContact(u.username)) return u.username;
+  return maskContact(u);
+}
+function gamesPlayed(u) {
+  return db.predictions.filter(x => x.userId === u.id).length +
+    db.plays.filter(x => x.userId === u.id).length +
+    db.numberBets.filter(x => x.userId === u.id).length;
+}
+const BADGES = [{ at: 10, name: 'Bronze' }, { at: 50, name: 'Silver' }, { at: 200, name: 'Gold' }];
+function badgeInfo(u) {
+  const games = gamesPlayed(u);
+  let badge = null, next = null;
+  for (const b of BADGES) { if (games >= b.at) badge = b; else { next = b; break; } }
+  return { badge: badge ? badge.name : null, gamesPlayed: games,
+    nextBadge: next ? next.name : null, nextAt: next ? next.at : null,
+    gamesToNext: next ? next.at - games : 0 };
+}
+function cleanUsername(raw) {
+  const v = String(raw || '').trim();
+  if (!/^[A-Za-z0-9_]{3,20}$/.test(v)) return null;
+  if (/^\d+$/.test(v)) return null; // pure numbers look like a mobile number
+  return v;
+}
+function usernameTaken(name, exceptId) {
+  const low = name.toLowerCase();
+  return db.users.some(u => u.id !== exceptId &&
+    ((u.displayName && u.displayName.toLowerCase() === low) ||
+     (u.username && u.username !== u.contact && u.username.toLowerCase() === low)));
+}
 function publicUser(u) {
   const streak = playStreak(u);
-  return { id: u.id, username: u.username, contact: u.contact || '', balance: u.balance, status: u.status,
+  return { id: u.id, username: displayName(u), displayName: u.displayName || '', contact: u.contact || '', balance: u.balance, status: u.status, badge: badgeInfo(u),
     createdAt: u.createdAt, totalRounds: u.totalRounds || 0, totalWins: u.totalWins || 0,
     winStreak: u.winStreak || 0, bestStreak: u.bestStreak || 0,
-    level: Math.floor((u.xp || 0) / 200) + 1, xp: u.xp || 0,
+    level: Math.floor((u.xp || 0) / 200) + 1, xp: u.xp || 0, referSpins: u.referSpins || 0,
     playStreakDays: streak, membership: membershipInfo(u), referCode: u.referCode || '', photo: u.photo || '',
     fiveDayBonusClaimable: streak >= 5 && u.lastFiveDayClaim !== istDate() && (u.fiveDayClaimedStreak || 0) < streak };
 }
@@ -493,10 +531,13 @@ async function api(req, res, url) {
     const contact = normalizeContact(identifier);
     if (!contact) return sendJson(res, 400, { error: 'Enter a valid 10-digit mobile number or a valid email.' });
     if (password.length < 6) return sendJson(res, 400, { error: 'Password must be at least 6 characters.' });
+    const chosenName = cleanUsername(body.username);
+    if (!chosenName) return sendJson(res, 400, { error: 'Choose a username (3-20 letters, numbers or _).' });
+    if (usernameTaken(chosenName)) return sendJson(res, 400, { error: 'This username is already taken. Please choose another.' });
     if (db.users.some(u => (u.contact && u.contact === contact.value) ||
         u.username.toLowerCase() === contact.value.toLowerCase()))
       return sendJson(res, 400, { error: 'An account with this ' + (contact.type === 'phone' ? 'mobile number' : 'email') + ' already exists. Please log in.' });
-    const u = { id: 'TC' + (db.nextUser++), username: contact.value, contact: contact.value,
+    const u = { id: 'TC' + (db.nextUser++), username: contact.value, displayName: chosenName, contact: contact.value,
       contactType: contact.type, password: hashPassword(password),
       balance: 0, status: 'ACTIVE', createdAt: now(), welcomeBonus: true,
       totalRounds: 0, totalWins: 0, winStreak: 0, bestStreak: 0, xp: 0, playDays: [],
@@ -507,7 +548,11 @@ async function api(req, res, url) {
     let referApplied = false;
     if (refRaw) {
       const referrer = db.users.find(x => String(x.referCode || '').toUpperCase() === refRaw);
-      if (referrer && referrer.contact !== contact.value) { u.referredBy = referrer.id; referApplied = true; }
+      if (referrer && referrer.contact !== contact.value) {
+        u.referredBy = referrer.id; referApplied = true;
+        referrer.referSpins = (referrer.referSpins || 0) + 1;
+        notify(referrer.id, 'Refer Lucky Spin', 'Your referred friend joined T COIN. You got 1 Lucky Wheel spin - open the Refer page.', 'refer');
+      }
     }
     db.users.push(u);
     credit(u, 10, 'WELCOME_BONUS', 'First Registration Reward');
@@ -521,6 +566,7 @@ async function api(req, res, url) {
     const contact = normalizeContact(identifier);
     const u = db.users.find(x =>
       (contact && x.contact && x.contact === contact.value) ||
+      (x.displayName && x.displayName.toLowerCase() === identifier.toLowerCase()) ||
       x.username.toLowerCase() === identifier.toLowerCase() ||
       (contact && x.username.toLowerCase() === contact.value.toLowerCase()));
     if (!u || !checkPassword(String(body.password || ''), u.password))
@@ -550,6 +596,14 @@ async function api(req, res, url) {
     const photo = String(body.photo || '');
     if (photo) { const err = validatePhoto(photo, PROFILE_PHOTO_MAX); if (err) return sendJson(res, 400, { error: err }); }
     user.photo = photo; saveDb();
+    return sendJson(res, 200, { ok: true, user: publicUser(user) });
+  }
+  if (p === '/api/profile/username' && req.method === 'POST') {
+    if (needUser()) return;
+    const name = cleanUsername(body.username);
+    if (!name) return sendJson(res, 400, { error: 'Username must be 3-20 letters, numbers or _.' });
+    if (usernameTaken(name, user.id)) return sendJson(res, 400, { error: 'This username is already taken. Please choose another.' });
+    user.displayName = name; saveDb();
     return sendJson(res, 200, { ok: true, user: publicUser(user) });
   }
   if (p === '/api/notifications') {
@@ -649,6 +703,50 @@ async function api(req, res, url) {
     saveDb();
     return sendJson(res, 200, { ok: true, game, pick, result, amount, won, payout, balance: user.balance });
   }
+  if (p === '/api/play/treasure' && req.method === 'POST') {
+    if (needUser()) return;
+    if (!gameOn('treasure')) return sendJson(res, 400, { error: 'Server Down \u2014 Play Next Game' });
+    const box = Math.floor(Number(body.box));
+    const amount = Math.floor(Number(body.amount));
+    if (!box || box < 1 || box > 10) return sendJson(res, 400, { error: 'Choose one box from 1 to 10.' });
+    if (!amount || amount < 1) return sendJson(res, 400, { error: 'Minimum amount is 1 T Coin.' });
+    const requestId = String(body.requestId || '').slice(0, 64);
+    if (requestId) {
+      const dup = db.plays.find(x => x.userId === user.id && x.requestId === requestId);
+      if (dup) return sendJson(res, 200, { ok: true, duplicate: true, game: 'treasure',
+        box: dup.pick, result: dup.result, treasureBoxes: dup.treasureBoxes || [],
+        amount: dup.amount, won: dup.won, payout: dup.payout, balance: user.balance });
+    }
+    if (amount > user.balance) return sendJson(res, 400, { error: 'Not enough T Coins in your wallet.' });
+    // server picks 3 treasure boxes out of 10 (crypto random) at open time;
+    // the client never learns the positions before opening.
+    const positions = [1,2,3,4,5,6,7,8,9,10];
+    for (let i = positions.length - 1; i > 0; i--) {
+      const j = crypto.randomInt(i + 1);
+      [positions[i], positions[j]] = [positions[j], positions[i]];
+    }
+    const treasureBoxes = positions.slice(0, 3).sort((a, b) => a - b);
+    const won = treasureBoxes.includes(box);
+    const payout = won ? amount * 3 : 0;
+    user.balance -= amount;
+    addTx(user, -amount, 'GAME_BET', 'Treasure Box - Box ' + box);
+    db.plays.unshift({ id: uid('G'), userId: user.id, game: 'treasure', pick: box,
+      result: won ? 'TREASURE' : 'BOMB', treasureBoxes, amount, won, payout,
+      settled: true, requestId, at: now() });
+    if (db.plays.length > 5000) db.plays = db.plays.slice(0, 5000);
+    user.totalRounds = (user.totalRounds || 0) + 1;
+    user.xp = (user.xp || 0) + 10;
+    if (won) {
+      user.totalWins = (user.totalWins || 0) + 1; user.xp += 15;
+      credit(user, payout, 'GAME_WIN', 'Treasure Box - Box ' + box + ' had treasure');
+    } else {
+      addTx(user, 0, 'GAME_LOSE', 'Treasure Box - Box ' + box + ' had a bomb');
+    }
+    markPlayed(user);
+    saveDb();
+    return sendJson(res, 200, { ok: true, game: 'treasure', box,
+      result: won ? 'TREASURE' : 'BOMB', treasureBoxes, amount, won, payout, balance: user.balance });
+  }
   if (p === '/api/number/bet' && req.method === 'POST') {
     if (needUser()) return;
     if (!gameOn('numberguess')) return sendJson(res, 400, { error: 'Server Down \u2014 Play Next Game' });
@@ -681,7 +779,8 @@ async function api(req, res, url) {
       bigsmall: byAt(db.predictions.filter(x => x.userId === user.id)).slice(0, 10).map(roundRow),
       coinflip: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'coinflip')).slice(0, 10).map(playRow),
       dice: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'dice')).slice(0, 10).map(playRow),
-      numberguess: byAt(db.numberBets.filter(x => x.userId === user.id)).slice(0, 10).map(numberRow)
+      numberguess: byAt(db.numberBets.filter(x => x.userId === user.id)).slice(0, 10).map(numberRow),
+      treasure: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'treasure')).slice(0, 10).map(playRow)
     };
     return sendJson(res, 200, { gameHistory,
       predictions: db.predictions.filter(x => x.userId === user.id).slice(0, 50)
@@ -727,7 +826,7 @@ async function api(req, res, url) {
       return sendJson(res, 400, { error: 'You already have VVIP 599 membership.' });
     if (db.membershipRequests.some(r => r.userId === user.id && r.level === plan.level && r.status === 'PENDING'))
       return sendJson(res, 400, { error: 'Your ' + plan.level + ' request is already pending with admin.' });
-    const r = { id: uid('MEM'), userId: user.id, username: user.username, level: plan.level,
+    const r = { id: uid('MEM'), userId: user.id, username: displayName(user), level: plan.level,
       status: 'PENDING', at: now(), note: '' };
     db.membershipRequests.unshift(r);
     db.messages.push({ id: uid('M'), userId: user.id, from: 'user', at: now(), readByAdmin: false,
@@ -754,7 +853,7 @@ async function api(req, res, url) {
     if (needUser()) return;
     const referred = db.users.filter(u => u.referredBy === user.id)
       .sort((a, b) => b.createdAt - a.createdAt);
-    const list = referred.map(u => ({ id: u.id, name: maskContact(u), joinedAt: u.createdAt,
+    const list = referred.map(u => ({ id: u.id, name: u.displayName || maskContact(u), joinedAt: u.createdAt,
       games: Math.min(REFER_GAMES, betCount(u.id)), gamesNeeded: REFER_GAMES,
       bonusPaid: !!u.referBonusPaid, bonus: REFER_BONUS }));
     const completed = list.filter(x => x.bonusPaid).length;
@@ -763,19 +862,44 @@ async function api(req, res, url) {
       giftAt: REFER_GIFT_AT, giftAmount: REFER_GIFT,
       totalReferred: list.length, completed, pending: list.length - completed,
       giftProgress: Math.min(REFER_GIFT_AT, completed), giftPaid: !!user.referGiftPaid,
-      totalEarning: completed * REFER_BONUS + (user.referGiftPaid ? REFER_GIFT : 0),
+      spinsAvailable: user.referSpins || 0, spinSegments: REFER_SPIN_SEGMENTS,
+      spinEarning: user.referSpinEarning || 0,
+      totalEarning: completed * REFER_BONUS + (user.referGiftPaid ? REFER_GIFT : 0) + (user.referSpinEarning || 0),
       referred: list });
+  }
+  if (p === '/api/refer/spin' && req.method === 'POST') {
+    if (needUser()) return;
+    const requestId = String(body.requestId || '').slice(0, 64);
+    if (requestId) {
+      const dup = db.referSpinLog.find(x => x.userId === user.id && x.requestId === requestId);
+      if (dup) return sendJson(res, 200, { ok: true, duplicate: true, segment: dup.segment,
+        amount: dup.amount, spinsAvailable: user.referSpins || 0, balance: user.balance });
+    }
+    if (!(user.referSpins > 0)) return sendJson(res, 400, { error: 'No Lucky Spin left. Refer a friend - when they join, you get one spin.' });
+    user.referSpins -= 1;
+    const segment = crypto.randomInt(REFER_SPIN_SEGMENTS.length);
+    const amount = REFER_SPIN_SEGMENTS[segment];
+    db.referSpinLog.unshift({ id: uid('SP'), userId: user.id, segment, amount, requestId, at: now() });
+    if (db.referSpinLog.length > 5000) db.referSpinLog = db.referSpinLog.slice(0, 5000);
+    user.referSpinEarning = (user.referSpinEarning || 0) + amount;
+    if (amount > 0) credit(user, amount, 'REFER_SPIN', 'Refer Lucky Wheel spin', true);
+    else addTx(user, 0, 'REFER_SPIN', 'Refer Lucky Wheel spin - 0 T Coins');
+    notify(user.id, 'Refer Lucky Wheel',
+      amount > 0 ? '+' + amount + ' T Coins from your Refer Lucky Wheel spin.' : 'Your Refer Lucky Wheel spin landed on 0. Better luck next time.', 'refer');
+    saveDb();
+    return sendJson(res, 200, { ok: true, segment, amount,
+      spinsAvailable: user.referSpins, balance: user.balance });
   }
   if (p === '/api/leaderboard') {
     const top = [...db.users].sort((a, b) => b.balance - a.balance).slice(0, 20)
-      .map((u, i) => { const m = membershipInfo(u); return { rank: i + 1, username: u.username, balance: u.balance, totalWins: u.totalWins || 0, membership: m ? m.level : null, tier: m ? m.tier : null, photo: u.photo || '' }; });
+      .map((u, i) => { const m = membershipInfo(u); return { rank: i + 1, username: displayName(u), balance: u.balance, totalWins: u.totalWins || 0, badge: badgeInfo(u).badge, membership: m ? m.level : null, tier: m ? m.tier : null, photo: u.photo || '' }; });
     return sendJson(res, 200, { leaderboard: top });
   }
   if (p === '/api/request' && req.method === 'POST') {
     if (needUser()) return;
     const amount = Math.floor(Number(body.amount));
     if (!amount || amount < 1) return sendJson(res, 400, { error: 'Enter a valid amount.' });
-    const r = { id: uid('REQ'), userId: user.id, username: user.username, amount,
+    const r = { id: uid('REQ'), userId: user.id, username: displayName(user), amount,
       status: 'PENDING', at: now(), note: '' };
     db.requests.unshift(r);
     db.messages.push({ id: uid('M'), userId: user.id, from: 'user', at: now(), readByAdmin: false,
@@ -819,6 +943,17 @@ async function api(req, res, url) {
   }
   if (p.startsWith('/api/admin/')) {
     if (needAdmin()) return;
+    if (p === '/api/admin/notify-user' && req.method === 'POST') {
+      const u = db.users.find(x => x.id === body.userId);
+      if (!u) return sendJson(res, 404, { error: 'User not found.' });
+      const title = String(body.title || '').trim().slice(0, 80);
+      const text = String(body.text || '').trim().slice(0, 300);
+      if (!title || !text) return sendJson(res, 400, { error: 'Write a title and a message first.' });
+      notify(u.id, title, text, 'admin');
+      logAdmin('NOTIFY_USER', displayName(u) + ' (' + u.id + '): ' + title);
+      saveDb();
+      return sendJson(res, 200, { ok: true });
+    }
     if (p === '/api/admin/announcement' && req.method === 'GET') {
       return sendJson(res, 200, { message: db.announcement || '', photo: db.announcementPhoto || '' });
     }
@@ -867,7 +1002,7 @@ async function api(req, res, url) {
     }
     if (p === '/api/admin/memberships') {
       const members = db.users.filter(u => membershipInfo(u)).map(u => ({
-        id: u.id, username: u.username, contact: u.contact || '', balance: u.balance, photo: u.photo || '',
+        id: u.id, username: displayName(u), contact: u.contact || '', balance: u.balance, photo: u.photo || '',
         membership: membershipInfo(u) }));
       return sendJson(res, 200, { requests: db.membershipRequests.slice(0, 100), members });
     }
@@ -953,7 +1088,7 @@ async function api(req, res, url) {
     if (p === '/api/admin/users') {
       const q = (url.searchParams.get('q') || '').toLowerCase();
       const sort = url.searchParams.get('sort') || 'newest';
-      let arr = db.users.filter(u => !q || u.id.toLowerCase().includes(q) || u.username.toLowerCase().includes(q) || (u.contact || '').toLowerCase().includes(q));
+      let arr = db.users.filter(u => !q || u.id.toLowerCase().includes(q) || u.username.toLowerCase().includes(q) || (u.displayName || '').toLowerCase().includes(q) || (u.contact || '').toLowerCase().includes(q));
       if (sort === 'balance') arr.sort((a, b) => b.balance - a.balance);
       else if (sort === 'wins') arr.sort((a, b) => (b.totalWins || 0) - (a.totalWins || 0));
       else arr.sort((a, b) => b.createdAt - a.createdAt);
@@ -1011,7 +1146,7 @@ async function api(req, res, url) {
       }
       const threads = Object.values(byUser).sort((a, b) => b.at - a.at).map(t => {
         const u = db.users.find(x => x.id === t.userId);
-        return Object.assign(t, { username: u ? u.username : t.userId, contact: u ? (u.contact || '') : '', balance: u ? u.balance : 0, photo: u ? (u.photo || '') : '' });
+        return Object.assign(t, { username: u ? displayName(u) : t.userId, contact: u ? (u.contact || '') : '', balance: u ? u.balance : 0, photo: u ? (u.photo || '') : '' });
       });
       return sendJson(res, 200, { threads });
     }
@@ -1093,13 +1228,13 @@ async function api(req, res, url) {
       for (const u of referred) {
         const r = db.users.find(x => x.id === u.referredBy);
         if (!r) continue;
-        byReferrer[r.id] = byReferrer[r.id] || { id: r.id, username: r.username,
+        byReferrer[r.id] = byReferrer[r.id] || { id: r.id, username: displayName(r),
           contact: r.contact || '', referCode: r.referCode || '', total: 0, completed: 0,
           pending: 0, coinsEarned: 0, giftPaid: !!r.referGiftPaid, giftPaidAt: r.referGiftPaidAt || null, referred: [] };
         const row = byReferrer[r.id];
         row.total++;
         if (u.referBonusPaid) { row.completed++; row.coinsEarned += REFER_BONUS; } else row.pending++;
-        row.referred.push({ id: u.id, username: u.username, contact: u.contact || '',
+        row.referred.push({ id: u.id, username: displayName(u), contact: u.contact || '',
           games: Math.min(REFER_GAMES, betCount(u.id)), gamesNeeded: REFER_GAMES,
           bonusPaid: !!u.referBonusPaid, bonusPaidAt: u.referBonusPaidAt || null, joinedAt: u.createdAt });
       }
@@ -1108,9 +1243,9 @@ async function api(req, res, url) {
         .sort((a, b) => b.completed - a.completed || b.total - a.total);
       let activity = referred.slice().sort((a, b) => b.createdAt - a.createdAt).map(u => {
         const r = db.users.find(x => x.id === u.referredBy);
-        return { referrerId: u.referredBy, referrer: r ? r.username : u.referredBy,
+        return { referrerId: u.referredBy, referrer: r ? displayName(r) : u.referredBy,
           referrerContact: r ? (r.contact || '') : '',
-          referredId: u.id, referred: u.username, referredContact: u.contact || '',
+          referredId: u.id, referred: displayName(u), referredContact: u.contact || '',
           games: Math.min(REFER_GAMES, betCount(u.id)), gamesNeeded: REFER_GAMES,
           bonusPaid: !!u.referBonusPaid, bonusPaidAt: u.referBonusPaidAt || null, joinedAt: u.createdAt };
       });
@@ -1126,12 +1261,12 @@ async function api(req, res, url) {
           giftAt: REFER_GIFT_AT, giftAmount: REFER_GIFT,
           coinsGiven: completed * REFER_BONUS + giftUsers.length * REFER_GIFT,
           giftCount: giftUsers.length,
-          giftUsers: giftUsers.map(u => ({ id: u.id, username: u.username, at: u.referGiftPaidAt || null })) },
+          giftUsers: giftUsers.map(u => ({ id: u.id, username: displayName(u), at: u.referGiftPaidAt || null })) },
         perUser: perUser.slice(0, 200), activity: activity.slice(0, 100) });
     }
     if (p === '/api/admin/leaderboard') {
       const top = [...db.users].sort((a, b) => b.balance - a.balance).slice(0, 20)
-        .map((u, i) => { const m = membershipInfo(u); return { rank: i + 1, id: u.id, username: u.username, contact: u.contact || '', balance: u.balance,
+        .map((u, i) => { const m = membershipInfo(u); return { rank: i + 1, id: u.id, username: displayName(u), contact: u.contact || '', badge: badgeInfo(u).badge, balance: u.balance,
           totalWins: u.totalWins || 0, totalRounds: u.totalRounds || 0, status: u.status,
           membership: m ? m.level : null, tier: m ? m.tier : null, photo: u.photo || '' }; });
       return sendJson(res, 200, { leaderboard: top });
@@ -1152,7 +1287,7 @@ async function api(req, res, url) {
     if (p === '/api/admin/export-users') {
       const rows = [['User ID','Username','Phone/Email','Balance','Status','Joined','Total Rounds','Total Wins','Win Streak','Best Streak','Level']];
       for (const u of db.users) { const pu = publicUser(u);
-        rows.push([u.id, u.username, u.contact || '', u.balance, u.status, new Date(u.createdAt).toISOString(),
+        rows.push([u.id, displayName(u), u.contact || '', u.balance, u.status, new Date(u.createdAt).toISOString(),
           pu.totalRounds, pu.totalWins, pu.winStreak, pu.bestStreak, pu.level]); }
       logAdmin('EXPORT', 'Users CSV downloaded'); saveDb();
       return sendCsv(res, 'tcoin-users.csv', rows);
@@ -1161,7 +1296,7 @@ async function api(req, res, url) {
       const rows = [['Transaction ID','User ID','Username','Amount','Type','Description','Balance After','Time']];
       for (const t of db.transactions) {
         const u = db.users.find(x => x.id === t.userId);
-        rows.push([t.id, t.userId, u ? u.username : '', t.amount, t.type, t.description,
+        rows.push([t.id, t.userId, u ? displayName(u) : '', t.amount, t.type, t.description,
           t.balanceAfter, new Date(t.at).toISOString()]); }
       logAdmin('EXPORT', 'Transactions CSV downloaded'); saveDb();
       return sendCsv(res, 'tcoin-transactions.csv', rows);

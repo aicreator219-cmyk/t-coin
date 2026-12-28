@@ -144,6 +144,17 @@ canvas{width:100%;height:auto;display:block}
         <button class="green" id="udCredit">Send Coins</button>
         <button class="red" id="udDeduct">Deduct Coins</button>
       </div>
+      <h3>Send Notification to This User</h3>
+      <p class="muted" style="margin-bottom:10px">Goes to this user's bell notifications only - not to chat. Pick a ready format or write your own.</p>
+      <div class="row" style="flex-wrap:wrap;margin-bottom:10px">
+        <button class="small ghost" data-notify-preset="welcome">Welcome</button>
+        <button class="small ghost" data-notify-preset="bonus">Bonus</button>
+        <button class="small ghost" data-notify-preset="membership">Membership Approved</button>
+        <button class="small ghost" data-notify-preset="offer">Special Offer</button>
+      </div>
+      <input id="udNotifyTitle" maxlength="80" placeholder="Notification title">
+      <textarea id="udNotifyText" maxlength="300" placeholder="Write your message for this user..."></textarea>
+      <button id="udNotifySend" style="width:100%">Send Notification</button>
       <h3>Recent Bets</h3><div class="list" id="udBets"></div>
       <h3>Recent Transactions</h3><div class="list" id="udTx"></div>
     </div>
@@ -476,6 +487,25 @@ async function detailAdjust(sign){
     userDetail(detailUserId); loadUsers(); loadStats();
   } catch(e){ toast(e.message); }
 }
+const NOTIFY_PRESETS = {
+  welcome: ['Welcome to T COIN', 'Welcome! Play fair games, refer friends and earn T Coins. Good luck!'],
+  bonus: ['Bonus for You', 'A special bonus is waiting for you. Open T COIN and check your wallet.'],
+  membership: ['Membership Approved', 'Your membership is approved. Open the Membership page to claim your daily T Coins.'],
+  offer: ['Special Offer', 'A special offer is live for you in T COIN. Open the app and check it now.']
+};
+document.querySelectorAll('[data-notify-preset]').forEach(b => b.onclick = () => {
+  const pr = NOTIFY_PRESETS[b.dataset.notifyPreset];
+  if(pr){ $('udNotifyTitle').value = pr[0]; $('udNotifyText').value = pr[1]; }
+});
+$('udNotifySend').onclick = async () => {
+  if(!detailUserId) return;
+  try {
+    await post('/api/admin/notify-user', {userId: detailUserId,
+      title: $('udNotifyTitle').value.trim(), text: $('udNotifyText').value.trim()});
+    toast('Notification sent to user.');
+    $('udNotifyTitle').value = ''; $('udNotifyText').value = '';
+  } catch(e){ toast(e.message); }
+};
 $('udCredit').onclick = () => detailAdjust(1);
 $('udDeduct').onclick = () => detailAdjust(-1);
 window.adjust = async (userId, sign) => {
@@ -707,9 +737,10 @@ const GAME_LIST = [
   {key:'bigsmall', name:'BIG & SMALL', sub:'50/50 round game, win 2x'},
   {key:'coinflip', name:'Coin Flip', sub:'HEAD / TAIL, win 2x'},
   {key:'dice', name:'Dice Roll', sub:'Number 1-3, win 3x'},
-  {key:'numberguess', name:'Number Guess', sub:'Number 1-10 round game, win 10x'}
+  {key:'numberguess', name:'Number Guess', sub:'Number 1-10 round game, win 10x'},
+  {key:'treasure', name:'Treasure Box', sub:'10 boxes, 3 treasure 7 bomb, win 3x'}
 ];
-let gamesOn = {bigsmall:true, coinflip:true, dice:true, numberguess:true};
+let gamesOn = {bigsmall:true, coinflip:true, dice:true, numberguess:true, treasure:true};
 let gameStatsData = {};
 function renderPause(){ /* BIG & SMALL on/off now lives in the Games list below */ }
 function renderGameToggles(){
@@ -761,7 +792,7 @@ async function loadMore(){
     const lb = await api('/api/admin/leaderboard');
     $('lbList').innerHTML = lb.leaderboard.length ? lb.leaderboard.map(u =>
       '<div><span class="user-row">'+avatarHtml(u.photo,u.username,'sm')+'<span><strong>#'+u.rank+' '+esc(u.username)+'</strong> ('+u.id+')<br>'+
-      '<span class="muted">'+(u.contact ? esc(u.contact)+' &middot; ' : '')+'Wins '+u.totalWins+' / Rounds '+u.totalRounds+' &middot; '+u.status+'</span></span></span>'+
+      '<span class="muted">'+(u.contact ? esc(u.contact)+' &middot; ' : '')+(u.badge ? u.badge+' badge &middot; ' : '')+'Wins '+u.totalWins+' / Rounds '+u.totalRounds+' &middot; '+u.status+'</span></span></span>'+
       '<strong>'+u.balance+' T Coins</strong></div>').join('')
       : '<div><span class="muted">No users yet.</span></div>';
     const lg = await api('/api/admin/log');
