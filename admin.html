@@ -109,9 +109,9 @@ canvas{width:100%;height:auto;display:block}
       <button id="bonusAllBtn" style="width:100%">Send Bonus to All Users</button>
     </div>
     <div class="card"><h2>Instagram Channel Link</h2>
-      <p class="muted" style="margin-bottom:10px">Paste your Instagram channel link here. Users will see a small Instagram ball near the Help ball - tapping it opens your channel in a new tab. Leave it empty and Save to hide the ball. Only instagram.com links are accepted.</p>
-      <input id="instaUrl" placeholder="https://www.instagram.com/yourname" style="width:100%;margin-bottom:10px">
-      <div class="row"><button id="instaSave" style="flex:1">Save Instagram Link</button><button class="ghost" id="instaClear" style="flex:1">Clear (Hide Ball)</button></div>
+      <p class="muted" style="margin-bottom:10px">Paste any link here - your Instagram channel or any other page. The Instagram ball always shows near the Help ball, and tapping it opens this link in a new tab. If no link is saved, tapping the ball shows Server Down.</p>
+      <input id="instaUrl" placeholder="Paste any link - https://www.instagram.com/yourname" style="width:100%;margin-bottom:10px">
+      <div class="row"><button id="instaSave" style="flex:1">Save Link</button><button class="ghost" id="instaClear" style="flex:1">Clear Link</button></div>
       <p class="muted" id="instaCurrent" style="margin-top:10px"></p>
     </div>
     <div class="card"><h2>Last 7 Days</h2>
@@ -424,7 +424,7 @@ $('announcePhotoClear').onclick = async () => {
 function showInstaCurrent(url){
   $('instaCurrent').textContent = url
     ? 'Live now: ' + url + ' - users can tap the Instagram ball to open it.'
-    : 'No link saved - the Instagram ball is hidden from users.';
+    : 'No link saved - the ball still shows, tapping it shows Server Down.';
 }
 async function loadInstagram(){
   try { const d = await api('/api/admin/instagram');
@@ -434,12 +434,12 @@ async function loadInstagram(){
 $('instaSave').onclick = async () => {
   try { const d = await post('/api/admin/instagram', {url:$('instaUrl').value.trim()});
     $('instaUrl').value = d.instagramUrl || ''; showInstaCurrent(d.instagramUrl || '');
-    toast(d.instagramUrl ? 'Instagram link saved. The ball is live for users.' : 'Link cleared. Instagram ball hidden.');
+    toast(d.instagramUrl ? 'Link saved. The ball will open it for users.' : 'Link cleared. Ball will show Server Down.');
   } catch(e){ toast(e.message); }
 };
 $('instaClear').onclick = async () => {
   try { await post('/api/admin/instagram', {url:''});
-    $('instaUrl').value = ''; showInstaCurrent(''); toast('Instagram ball hidden from users.');
+    $('instaUrl').value = ''; showInstaCurrent(''); toast('Link cleared. Ball will show Server Down.');
   } catch(e){ toast(e.message); }
 };
 

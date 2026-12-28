@@ -478,7 +478,7 @@ body.vip #helpBall .hb-lbl{color:#8a6d00}body.vvip #helpBall .hb-lbl{color:#0369
   @keyframes helpBob{0%,100%{margin-bottom:0}50%{margin-bottom:5px}}
 }
 /* Instagram gola: help ball ke upar chipka rehta hai, drag par saath chalta hai.
-   Admin ne link na diya ho to dikhta hi nahi. */
+   Ball HAMESHA dikhta hai; link na ho to click par Server Down message aata hai. */
 #instaBall{position:fixed;right:20px;bottom:178px;width:48px;height:48px;border-radius:50%;
   background:linear-gradient(45deg,#feda75,#fa7e1e 30%,#d62976 55%,#962fbf 80%,#4f5bd5);
   color:#fff;display:none;align-items:center;justify-content:center;text-decoration:none;
@@ -2626,15 +2626,22 @@ function placeInstaBall(){
   ib.style.left = left + 'px'; ib.style.top = top + 'px';
   ib.style.right = 'auto'; ib.style.bottom = 'auto';
 }
+let instaUrl = '';
 async function loadInstagram(){
   const ib = $('instaBall'); if(!ib) return;
+  ib.classList.add('show'); // ball hamesha dikhega, link ho ya na ho
   try {
     const d = await api('/api/instagram');
-    const url = (d.instagramUrl || '').trim();
-    if(url){ ib.href = url; ib.classList.add('show'); placeInstaBall(); }
-    else { ib.classList.remove('show'); ib.removeAttribute('href'); }
-  } catch(e){ ib.classList.remove('show'); }
+    instaUrl = (d.instagramUrl || '').trim();
+    ib.href = instaUrl || '#';
+  } catch(e){ instaUrl = ''; ib.href = '#'; }
+  placeInstaBall();
 }
+document.addEventListener('click', e => {
+  const ib = e.target.closest && e.target.closest('#instaBall');
+  if(!ib) return;
+  if(!instaUrl){ e.preventDefault(); toast('Server Down - Instagram link abhi set nahi hai. Baad me try karo.'); }
+});
 (function(){
   const b = $('helpBall'); if(!b) return;
   let sx=0, sy=0, ox=0, oy=0, moved=false, dragging=false;

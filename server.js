@@ -47,7 +47,7 @@ function normalizeDb() {
   db.sessions = db.sessions || {}; db.adminSessions = db.adminSessions || {};
   if (typeof db.announcement !== 'string') db.announcement = '';
   if (typeof db.announcementPhoto !== 'string') db.announcementPhoto = '';
-  db.instagramUrl = normalizeInstagramUrl(db.instagramUrl) || ''; // purana/galat link ho to gola chhupa rahe
+  db.instagramUrl = normalizeInstagramUrl(db.instagramUrl) || ''; // purana link bhi chalega; khali ho to ball Server Down dikhayega
   db.adminLog = db.adminLog || [];
   if (typeof db.gamePaused !== 'boolean') db.gamePaused = false;
   if (db.gamePaused) { db.gameEnabled.bigsmall = false; db.gamePaused = false; } // legacy pause -> BIG/SMALL off
@@ -248,23 +248,21 @@ function sendCsv(res, filename, rows) {
   res.end(body);
 }
 
-/* ---------- Instagram link (admin set karta hai, user gole par click karta hai) ---------- */
-// Sirf asli instagram.com link accept hota hai. Khali = '' (gola chhupa), galat = null.
+/* ---------- Instagram ball link (admin set karta hai, user ball par click karta hai) ---------- */
+// Koi bhi https link chalega (Instagram ho ya koi aur channel/page).
+// Khali = '' (ball hamesha dikhega, click par Server Down), galat/dangerous = null.
 function normalizeInstagramUrl(raw) {
   const s = String(raw || '').trim();
   if (!s) return '';
-  if (s.length > 300 || /\s/.test(s)) return null;
+  if (s.length > 500 || /\s/.test(s)) return null;
   let candidate = s;
   if (!/^https?:\/\//i.test(candidate)) candidate = 'https://' + candidate;
   let u;
   try { u = new URL(candidate); } catch (e) { return null; }
   if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
-  const host = u.hostname.toLowerCase();
-  if (host !== 'instagram.com' && host !== 'www.instagram.com' && host !== 'm.instagram.com') return null;
+  if (!u.hostname || !u.hostname.includes('.')) return null;
   if (u.username || u.password) return null;
-  // channel/profile ka path zaroor ho, sirf instagram.com nahi
-  if (!/^\/[A-Za-z0-9._\-]+(\/[A-Za-z0-9._\-]+)*\/?$/.test(u.pathname)) return null;
-  return 'https://www.instagram.com' + u.pathname + (u.search || '');
+  return u.href;
 }
 
 /* ---------- photos (announcement + chat) ---------- */
@@ -1393,9 +1391,9 @@ async function api(req, res, url) {
       const raw = String(body.url != null ? body.url : (body.instagramUrl || '')).trim();
       const url = normalizeInstagramUrl(raw);
       if (url === null)
-        return sendJson(res, 400, { error: 'Only an Instagram link is allowed. Paste your channel link like https://www.instagram.com/yourname' });
+        return sendJson(res, 400, { error: 'Paste a valid link like https://www.instagram.com/yourname' });
       db.instagramUrl = url;
-      logAdmin('INSTAGRAM_LINK', url ? ('Set to ' + url) : 'Cleared (ball hidden)');
+      logAdmin('INSTAGRAM_LINK', url ? ('Set to ' + url) : 'Cleared (ball shows Server Down)');
       saveDb();
       return sendJson(res, 200, { ok: true, instagramUrl: db.instagramUrl });
     }
