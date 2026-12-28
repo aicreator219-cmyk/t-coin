@@ -142,6 +142,21 @@ body.vip nav button.on{color:#8a6d00}body.vvip nav button.on{color:#0369a1}
 .admin-note{text-align:center}
 .admin-note img{width:120px;height:120px;object-fit:cover;border-radius:16px;display:block;margin:0 auto 8px}
 .admin-note span{display:block;text-align:center}
+/* refer page: separate animated boxes */
+nav button{font-size:11px}
+nav .ic{font-size:18px}
+@keyframes boxIn{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
+.refer-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px}
+.refer-box{margin:0!important;padding:16px;text-align:center;animation:boxIn .5s ease both}
+.refer-box .rb-num{font-size:34px;font-weight:800;color:var(--maroon);line-height:1.1}
+.refer-box .rb-lbl{font-size:11px;color:var(--maroon2);text-transform:uppercase;letter-spacing:1px;margin-top:4px}
+.refer-box.wide{grid-column:1/-1;text-align:left}
+.refer-box.wide .rb-lbl{text-align:left}
+.refer-box:nth-child(2){animation-delay:.06s}.refer-box:nth-child(3){animation-delay:.12s}
+.refer-box:nth-child(4){animation-delay:.18s}.refer-box:nth-child(5){animation-delay:.24s}
+.refer-box:nth-child(6){animation-delay:.3s}.refer-box:nth-child(7){animation-delay:.36s}
+@media (prefers-reduced-motion:reduce){.refer-box{animation:none}}
+
 .admin-note{background:#FFF4E5;border:1.5px solid #F0C27B;color:#6b4a12;border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
 </style>
 </head>
@@ -232,23 +247,51 @@ body.vip nav button.on{color:#8a6d00}body.vvip nav button.on{color:#0369a1}
       <button class="btn" data-member-request="VVIP 599">Request VVIP 599</button>
     </div>
     <p class="center muted" style="margin:0 16px">Send a request and chat with admin. Membership starts after admin approves it.</p>
-    <div class="card" style="margin-top:16px">
-      <h2>Refer &amp; Earn</h2>
-      <p class="muted">Invite friends with your refer link. When a friend creates an account with your code and plays <strong>5 games</strong> (BIG/SMALL bets), you get <strong>+20 T Coins</strong>. Complete <strong>10 refers</strong> and get a <strong>+50 T Coins gift</strong>.</p>
-      <p class="muted" style="margin:12px 0 6px">Your Refer Code</p>
-      <div class="center" style="font-size:24px;font-weight:800;letter-spacing:2px;color:var(--maroon)" id="referCode">-</div>
-      <p class="muted" style="margin:12px 0 6px">Your Refer Link</p>
-      <input id="referLink" readonly value="">
-      <div class="row">
-        <button class="btn" id="copyReferBtn">Copy Link</button>
-        <button class="ghost" id="shareReferBtn">Share</button>
+  </main>
+
+  <!-- REFER -->
+  <main id="page-refer" class="hidden">
+    <div class="refer-grid">
+      <div class="card refer-box wide">
+        <h2>Refer &amp; Earn</h2>
+        <p class="muted">Invite friends with your refer link. When a friend creates an account with your code and plays <strong>5 games</strong> (BIG/SMALL bets), you get <strong>+20 T Coins</strong>. Complete <strong>10 refers</strong> and get a <strong>+50 T Coins gift</strong>.</p>
       </div>
-      <div class="list" id="referStats" style="margin-top:8px"></div>
-      <p class="muted" style="margin-top:10px">10-Refer Gift Progress</p>
-      <div class="progress"><i id="referGiftBar" style="width:0%"></i></div>
-      <p class="muted" id="referGiftText">Progress: 0/10 completed refers</p>
-      <h2 style="margin-top:16px">Your Refers</h2>
-      <div class="list" id="referList"></div>
+      <div class="card refer-box wide">
+        <div class="rb-num" id="referTotal">0</div>
+        <div class="rb-lbl" style="text-align:center">Total People Referred</div>
+      </div>
+      <div class="card refer-box">
+        <div class="rb-num" id="referCompleted">0</div>
+        <div class="rb-lbl">Completed</div>
+      </div>
+      <div class="card refer-box">
+        <div class="rb-num" id="referPending">0</div>
+        <div class="rb-lbl">Pending</div>
+      </div>
+      <div class="card refer-box wide">
+        <h2>10-Refer Gift Progress</h2>
+        <div class="progress"><i id="referGiftBar" style="width:0%"></i></div>
+        <p class="muted" id="referGiftText">Progress: 0/10 completed refers</p>
+      </div>
+      <div class="card refer-box wide">
+        <div class="rb-num" id="referEarning">0</div>
+        <div class="rb-lbl" style="text-align:center">Total Refer Earning (T Coins)</div>
+      </div>
+      <div class="card refer-box wide">
+        <h2>Your Refer Link</h2>
+        <p class="muted" style="margin-bottom:6px">Your Refer Code</p>
+        <div class="center" style="font-size:24px;font-weight:800;letter-spacing:2px;color:var(--maroon)" id="referCode">-</div>
+        <p class="muted" style="margin:12px 0 6px">Your Refer Link</p>
+        <input id="referLink" readonly value="">
+        <div class="row">
+          <button class="btn" id="copyReferBtn">Copy Link</button>
+          <button class="ghost" id="shareReferBtn">Share</button>
+        </div>
+      </div>
+      <div class="card refer-box wide">
+        <h2>Referred People</h2>
+        <div class="list" id="referList"></div>
+      </div>
     </div>
   </main>
 
@@ -286,6 +329,7 @@ body.vip nav button.on{color:#8a6d00}body.vvip nav button.on{color:#0369a1}
   <nav id="bottomNav">
     <button data-page="home" class="on"><span class="ic">&#8962;</span>Home</button>
     <button data-page="membership"><span class="ic">&#9819;</span>Membership</button>
+    <button data-page="refer"><span class="ic">&#127873;</span>Refer</button>
     <button data-page="wallet"><span class="ic">&#128179;</span>Wallet</button>
     <button data-page="history"><span class="ic">&#128220;</span>History</button>
     <button data-page="profile"><span class="ic">&#128100;</span>Profile</button>
@@ -599,11 +643,10 @@ async function loadRefer(){
     const d = await api('/api/refer');
     $('referCode').textContent = d.referCode || '-';
     $('referLink').value = location.origin + '/?ref=' + encodeURIComponent(d.referCode || '');
-    $('referStats').innerHTML =
-      '<div><span>Total Refers</span><strong>' + d.totalReferred + '</strong></div>' +
-      '<div><span>Completed (5 games)</span><strong>' + d.completed + '</strong></div>' +
-      '<div><span>Pending</span><strong>' + d.pending + '</strong></div>' +
-      '<div><span>Total Refer Earning</span><strong>' + d.totalEarning + ' T Coins</strong></div>';
+    $('referTotal').textContent = d.totalReferred;
+    $('referCompleted').textContent = d.completed;
+    $('referPending').textContent = d.pending;
+    $('referEarning').textContent = d.totalEarning;
     $('referGiftBar').style.width = Math.min(100, d.giftProgress / d.giftAt * 100) + '%';
     $('referGiftText').textContent = d.giftPaid
       ? 'Gift received: +' + d.giftAmount + ' T Coins'
@@ -660,10 +703,11 @@ document.querySelectorAll('#bottomNav button').forEach(b => {
   b.onclick = () => {
     document.querySelectorAll('#bottomNav button').forEach(x=>x.classList.remove('on'));
     b.classList.add('on');
-    ['home','membership','wallet','history','profile'].forEach(p =>
+    ['home','membership','refer','wallet','history','profile'].forEach(p =>
       $('page-'+p).classList.toggle('hidden', p !== b.dataset.page));
     if(b.dataset.page !== 'home') refreshLists();
-    if(b.dataset.page === 'membership'){ refreshMe(); loadRefer(); }
+    if(b.dataset.page === 'membership') refreshMe();
+    if(b.dataset.page === 'refer') loadRefer();
     window.scrollTo(0,0);
   };
 });

@@ -837,10 +837,13 @@ async function api(req, res, url) {
         if (!r) continue;
         byReferrer[r.id] = byReferrer[r.id] || { id: r.id, username: r.username,
           contact: r.contact || '', referCode: r.referCode || '', total: 0, completed: 0,
-          pending: 0, coinsEarned: 0, giftPaid: !!r.referGiftPaid, giftPaidAt: r.referGiftPaidAt || null };
+          pending: 0, coinsEarned: 0, giftPaid: !!r.referGiftPaid, giftPaidAt: r.referGiftPaidAt || null, referred: [] };
         const row = byReferrer[r.id];
         row.total++;
         if (u.referBonusPaid) { row.completed++; row.coinsEarned += REFER_BONUS; } else row.pending++;
+        row.referred.push({ id: u.id, username: u.username, contact: u.contact || '',
+          games: Math.min(REFER_GAMES, betCount(u.id)), gamesNeeded: REFER_GAMES,
+          bonusPaid: !!u.referBonusPaid, bonusPaidAt: u.referBonusPaidAt || null, joinedAt: u.createdAt });
       }
       for (const row of Object.values(byReferrer)) if (row.giftPaid) row.coinsEarned += REFER_GIFT;
       let perUser = Object.values(byReferrer)

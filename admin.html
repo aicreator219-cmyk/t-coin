@@ -43,6 +43,15 @@ textarea{min-height:84px;resize:vertical}
 .pill.vip{background:#fdf0c0;color:#8a6d00}.pill.vvip{background:#d9f2ff;color:#0369a1}
 .pill.pend{background:#fff3d6;color:#8a6d00}.pill.ok{background:#dff3e8;color:var(--green)}.pill.no{background:#fbe3e4;color:var(--red)}
 canvas{width:100%;height:auto;display:block}
+@keyframes boxIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.refer-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:14px 0}
+.refer-stat{margin:0!important;text-align:center;animation:boxIn .5s ease both}
+.refer-stat b{font-size:26px;color:var(--maroon);display:block}
+.refer-stat span{font-size:11px;color:var(--maroon2);text-transform:uppercase;letter-spacing:.5px}
+.refer-user-row{cursor:pointer}
+.refer-user-row:active{background:var(--sand)}
+@media (prefers-reduced-motion:reduce){.refer-stat{animation:none}}
+
 </style>
 </head>
 <body>
@@ -145,13 +154,21 @@ canvas{width:100%;height:auto;display:block}
 
   <section id="tab-refer" class="hidden">
     <div class="card"><h2>Refer Dashboard</h2>
-      <p class="muted" style="margin-bottom:12px">A referred user plays 5 games (BIG/SMALL bets), then the referrer gets +20 T Coins. 10 completed refers = one-time +50 T Coins gift.</p>
-      <div class="stats" id="referStats"></div>
-      <div class="list" id="referGiftList" style="margin-top:6px"></div>
+      <p class="muted">A referred user plays 5 games (BIG/SMALL bets), then the referrer gets +20 T Coins. 10 completed refers = one-time +50 T Coins gift. Tap any user below to see their full refer detail.</p>
     </div>
-    <div class="card"><h2>Referrers</h2>
+    <div class="refer-stats" id="referStats"></div>
+    <div class="card"><h2>50-Coin Gift Received By</h2>
+      <div class="list" id="referGiftList"></div>
+    </div>
+    <div class="card"><h2>Users Who Referred</h2>
       <input id="referSearch" placeholder="Search by User ID, mobile, email, username or refer code">
       <div class="list" id="referUserList"></div>
+    </div>
+    <div class="card hidden" id="referDetailCard">
+      <h2 id="referDetailTitle">Refer Detail</h2>
+      <div class="refer-stats" id="referDetailStats"></div>
+      <h3>People Referred by This User</h3>
+      <div class="list" id="referDetailList"></div>
     </div>
     <div class="card"><h2>Recent Refer Activity</h2><div class="list" id="referActivityList"></div></div>
   </section>
@@ -512,26 +529,28 @@ $('udMemberGive').onclick = async () => {
 };
 $('udMemberRemove').onclick = () => { if(detailUserId) memRemove(detailUserId); };
 
+let referData = null;
 async function loadRefer(){
   try {
     const q = encodeURIComponent($('referSearch').value || '');
     const d = await api('/api/admin/refer?q=' + q);
+    referData = d;
     const t = d.totals;
     $('referStats').innerHTML =
       [['Total Refers',t.totalRefers],['Completed',t.completed],['Pending',t.pending],
        ['Coins Given',t.coinsGiven],['50-Coin Gifts',t.giftCount],
        ['Bonus / Refer',t.bonusPerRefer],['Games Needed',t.gamesNeeded]]
-      .map(x=>'<div class="stat"><b>'+x[1]+'</b><span>'+x[0]+'</span></div>').join('');
+      .map((x,i)=>'<div class="card refer-stat" style="animation-delay:'+(i*0.06)+'s"><b>'+x[1]+'</b><span>'+x[0]+'</span></div>').join('');
     $('referGiftList').innerHTML = t.giftUsers.length
-      ? '<div><span><strong>+' + t.giftAmount + ' T Coins gift received by:</strong><br><span class="muted">' +
-        t.giftUsers.map(u=>esc(u.username)+' ('+u.id+')'+(u.at?' &middot; '+when(u.at):'')).join('<br>') + '</span></span></div>'
+      ? t.giftUsers.map(u=>'<div><span><strong>'+esc(u.username)+'</strong> ('+u.id+')</span>'+
+        '<span class="pill ok">+'+t.giftAmount+' gift'+(u.at?' &middot; '+when(u.at):'')+'</span></div>').join('')
       : '<div><span class="muted">No one has received the +' + t.giftAmount + ' T Coins gift yet (needs ' + t.giftAt + ' completed refers).</span></div>';
     $('referUserList').innerHTML = d.perUser.length ? d.perUser.map(r =>
-      '<div><span><strong>'+esc(r.username)+'</strong> ('+r.id+')<br>'+
+      '<div class="refer-user-row" onclick="referDetail(\''+r.id+'\')"><span><strong>'+esc(r.username)+'</strong> ('+r.id+')<br>'+
       '<span class="muted">'+(r.contact?esc(r.contact)+' &middot; ':'')+'Code '+esc(r.referCode)+
       ' &middot; Refers '+r.total+' &middot; Completed '+r.completed+' &middot; Pending '+r.pending+
       (r.giftPaid?' &middot; Gift received':'')+'</span></span>'+
-      '<strong>'+r.coinsEarned+' T Coins</strong></div>').join('')
+      '<strong>'+r.coinsEarned+' T Coins &rsaquo;</strong></div>').join('')
       : '<div><span class="muted">No refers yet.</span></div>';
     $('referActivityList').innerHTML = d.activity.length ? d.activity.map(a =>
       '<div><span><strong>'+esc(a.referrer)+'</strong> ('+a.referrerId+') &rarr; <strong>'+esc(a.referred)+'</strong> ('+a.referredId+')<br>'+
@@ -541,6 +560,27 @@ async function loadRefer(){
       : '<div><span class="muted">No refer activity yet.</span></div>';
   } catch(e){ toast(e.message); }
 }
+window.referDetail = (userId) => {
+  if(!referData) return;
+  const r = referData.perUser.find(x => x.id === userId);
+  if(!r) return;
+  $('referDetailCard').classList.remove('hidden');
+  $('referDetailTitle').textContent = 'Refer Detail - ' + r.username + ' (' + r.id + ')';
+  $('referDetailStats').innerHTML =
+    [['Total Refers',r.total],['Completed',r.completed],['Pending',r.pending],
+     ['Coins Earned',r.coinsEarned],['50-Coin Gift',r.giftPaid?'Received':'Not yet'],
+     ['Refer Code',esc(r.referCode)]]
+    .map((x,i)=>'<div class="card refer-stat" style="animation-delay:'+(i*0.06)+'s"><b>'+x[1]+'</b><span>'+x[0]+'</span></div>').join('');
+  const list = r.referred || [];
+  $('referDetailList').innerHTML = list.length ? list.map(u =>
+    '<div><span><strong>'+esc(u.username)+'</strong> ('+u.id+')<br>'+
+    '<span class="muted">'+(u.contact?esc(u.contact)+' &middot; ':'')+'Joined '+when(u.joinedAt)+
+    ' &middot; Games '+u.games+'/'+u.gamesNeeded+'</span></span>'+
+    (u.bonusPaid ? '<span class="pill ok">+20 paid'+(u.bonusPaidAt?' &middot; '+when(u.bonusPaidAt):'')+'</span>'
+                 : '<span class="pill pend">Pending '+u.games+'/'+u.gamesNeeded+'</span>')+'</div>').join('')
+    : '<div><span class="muted">This user has not referred anyone yet.</span></div>';
+  $('referDetailCard').scrollIntoView({behavior:'smooth'});
+};
 $('referSearch').addEventListener('input', loadRefer);
 
 async function loadThreads(){
