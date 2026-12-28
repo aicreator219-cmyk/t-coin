@@ -38,10 +38,10 @@ function normalizeDb() {
       predictions: [], sessions: {}, adminSessions: {}, announcement: '', announcementPhoto: '',
       membershipRequests: [], adminLog: [], gamePaused: false };
   }
-  for (const k of ['users','transactions','requests','messages','predictions','membershipRequests','plays','numberBets','notifications','broadcasts']) db[k] = db[k] || [];
+  for (const k of ['users','transactions','requests','messages','predictions','membershipRequests','plays','numberBets','notifications','broadcasts','aviatorBets']) db[k] = db[k] || [];
   if (!db.gameEnabled || typeof db.gameEnabled !== 'object') db.gameEnabled = {};
-  for (const g of ['bigsmall','coinflip','dice','numberguess'])
-    if (typeof db.gameEnabled[g] !== 'boolean') db.gameEnabled[g] = true;
+  for (const g of ['bigsmall','coinflip','dice','numberguess','aviator'])
+    if (typeof db.gameEnabled[g] !== 'boolean') db.gameEnabled[g] = g === 'aviator' ? false : true;
   db.sessions = db.sessions || {}; db.adminSessions = db.adminSessions || {};
   if (typeof db.announcement !== 'string') db.announcement = '';
   if (typeof db.announcementPhoto !== 'string') db.announcementPhoto = '';
@@ -326,11 +326,11 @@ function settle() {
    Number Guess: pick 1-10, round result fixed before bets by HMAC with the
    server secret (same commitment pattern as BIG/SMALL), exact number pays
    10x total. No house edge, no admin result control or preview. */
-const GAME_NAMES = { bigsmall: 'BIG & SMALL', coinflip: 'Coin Flip', dice: 'Dice Roll', numberguess: 'Number Guess' };
+const GAME_NAMES = { bigsmall: 'BIG & SMALL', coinflip: 'Coin Flip', dice: 'Dice Roll', numberguess: 'Number Guess', aviator: 'Aviator' };
 function gameOn(g) { return !!(db.gameEnabled && db.gameEnabled[g]); }
 function gamesStatus() {
   return { bigsmall: gameOn('bigsmall'), coinflip: gameOn('coinflip'),
-    dice: gameOn('dice'), numberguess: gameOn('numberguess') };
+    dice: gameOn('dice'), numberguess: gameOn('numberguess'), aviator: gameOn('aviator') };
 }
 function numberRoundInfo(at) {
   const t = at || now();
@@ -389,7 +389,93 @@ function gameStats() {
     paidOut: sum(arr.filter(x => x.settled !== false), x => x.payout || 0) });
   return { bigsmall: Object.assign(mk(bs), { rounds: new Set(bs.map(x => x.roundId)).size }),
     coinflip: mk(cf), dice: mk(dc),
-    numberguess: Object.assign(mk(ng), { rounds: new Set(ng.map(x => x.roundId)).size }) };
+    numberguess: Object.assign(mk(ng), { rounds: new Set(ng.map(x => x.roundId)).size }), aviator: aviatorStats() };
+}
+
+
+/* ---------- Aviator crash game (T-Coin wallet) ----------
+   Server-authoritative round state. Bets debit the same user.balance field
+   used by every existing T-Coin game. Crash point is committed before bets;
+   admin can enable/disable the game but cannot change a round result. */
+const AVIATOR_BETTING_MS = 10000;
+const AVIATOR_BREAK_MS = 4500;
+const AVIATOR_MAX_BET = 10000;
+function aviatorCrashPoint(roundId) {
+  const digest = crypto.createHmac('sha256', db.secret).update('aviator-round:' + roundId).digest();
+  const n = digest.readUInt32BE(0) / 0x100000000;
+  const raw = 0.97 / Math.max(0.000001, 1 - n);
+  return Math.max(1.01, Math.min(20, Math.floor(raw * 100) / 100));
+}
+function aviatorCommit(roundId, crashAt) {
+  const salt = crypto.createHmac('sha256', db.secret).update('aviator-salt:' + roundId).digest('hex');
+  return crypto.createHash('sha256').update('aviator:' + roundId + ':' + crashAt.toFixed(2) + ':' + salt).digest('hex');
+}
+function createAviatorRound(id, startAt) {
+  const crashAt = aviatorCrashPoint(id);
+  return { id, phase: 'betting', startAt, bettingEndsAt: startAt + AVIATOR_BETTING_MS,
+    flightStartedAt: null, crashedAt: null, crashAt, commit: aviatorCommit(id, crashAt) };
+}
+function aviatorMultiplier(r, at) {
+  if (r.phase === 'crashed') return r.crashAt;
+  if (r.phase !== 'flying' || !r.flightStartedAt) return 1;
+  const elapsed = Math.max(0, (at - r.flightStartedAt) / 1000);
+  return Math.min(r.crashAt, Math.floor(Math.exp(elapsed * 0.12) * 100) / 100);
+}
+function ensureAviatorRound() {
+  const t = now();
+  if (!db.aviatorRound) db.aviatorRound = createAviatorRound(1, t);
+  let r = db.aviatorRound, changed = false;
+  if (r.phase === 'betting' && t >= r.bettingEndsAt) {
+    r.phase = 'flying'; r.flightStartedAt = r.bettingEndsAt; changed = true;
+  }
+  if (r.phase === 'flying' && aviatorMultiplier(r, t) >= r.crashAt) {
+    r.phase = 'crashed'; r.crashedAt = r.flightStartedAt +
+      Math.ceil(Math.log(r.crashAt) / 0.12 * 1000); changed = true;
+    for (const b of db.aviatorBets) {
+      if (b.roundId !== r.id || b.status !== 'active') continue;
+      b.status = 'lost'; b.settledAt = t; b.payout = 0;
+      const u = db.users.find(x => x.id === b.userId);
+      if (u) {
+        u.totalRounds = (u.totalRounds || 0) + 1;
+        u.xp = (u.xp || 0) + 10;
+        u.winStreak = 0;
+        addTx(u, 0, 'GAME_LOSE', 'Aviator round ' + r.id + ' crashed at ' + r.crashAt.toFixed(2) + 'x');
+      }
+    }
+    changed = true;
+  }
+  if (r.phase === 'crashed' && t >= (r.crashedAt || t) + AVIATOR_BREAK_MS) {
+    db.aviatorRound = createAviatorRound(r.id + 1, t);
+    r = db.aviatorRound; changed = true;
+  }
+  if (changed) saveDb();
+  return r;
+}
+function aviatorPublicState(userId) {
+  const r = ensureAviatorRound(), t = now();
+  const bets = db.aviatorBets.filter(b => b.roundId === r.id);
+  const mine = userId ? bets.find(b => b.userId === userId) : null;
+  const multiplier = aviatorMultiplier(r, t);
+  return {
+    enabled: gameOn('aviator'), round: { id:r.id, phase:r.phase, multiplier,
+      crashAt: r.phase === 'crashed' ? r.crashAt : null, commit:r.commit,
+      bettingEndsAt:r.bettingEndsAt, flightStartedAt:r.flightStartedAt,
+      secondsLeft: r.phase === 'betting' ? Math.max(0, Math.ceil((r.bettingEndsAt-t)/1000)) :
+        r.phase === 'crashed' ? Math.max(0, Math.ceil(((r.crashedAt||t)+AVIATOR_BREAK_MS-t)/1000)) : 0 },
+    players: bets.length, totalBet: bets.reduce((sum,b)=>sum+b.amount,0),
+    myBet: mine ? { amount:mine.amount, status:mine.status, payout:mine.payout||0,
+      cashoutMultiplier:mine.cashoutMultiplier||null } : null,
+    history: [...db.aviatorBets].filter(b=>b.status!=='active' && (!userId || b.userId===userId)).slice(0,30)
+      .map(b=>({roundId:b.roundId, status:b.status, amount:b.amount, payout:b.payout||0,
+        cashoutMultiplier:b.cashoutMultiplier||null, at:b.settledAt||b.at}))
+  };
+}
+function aviatorStats() {
+  const all = db.aviatorBets || [], today = istDate();
+  return { plays:all.length, today:all.filter(b=>istDate(b.at)===today).length,
+    entered:all.reduce((sum,b)=>sum+b.amount,0),
+    paidOut:all.reduce((sum,b)=>sum+(b.payout||0),0),
+    rounds:new Set(all.map(b=>b.roundId)).size };
 }
 
 /* ---------- play-day streak (Asia/Kolkata) ---------- */
@@ -573,6 +659,57 @@ async function api(req, res, url) {
       .map(b => ({ id: b.id, message: b.message, photo: b.photo || '', at: b.at })) });
   }
 
+
+  if (p === '/api/aviator') {
+    const state = aviatorPublicState(user ? user.id : null);
+    return sendJson(res, 200, Object.assign(state, { balance: user ? user.balance : null }));
+  }
+  if (p === '/api/aviator/bet' && req.method === 'POST') {
+    if (needUser()) return;
+    if (!gameOn('aviator')) return sendJson(res, 400, { error: 'Aviator is currently OFF.' });
+    const r = ensureAviatorRound();
+    const amount = Math.floor(Number(body.amount));
+    if (r.phase !== 'betting' || now() >= r.bettingEndsAt)
+      return sendJson(res, 400, { error: 'Betting is closed. Wait for the next round.' });
+    if (!Number.isSafeInteger(amount) || amount < 1 || amount > AVIATOR_MAX_BET)
+      return sendJson(res, 400, { error: 'Bet must be between 1 and ' + AVIATOR_MAX_BET + ' T Coins.' });
+    if (db.aviatorBets.some(b => b.roundId === r.id && b.userId === user.id))
+      return sendJson(res, 409, { error: 'You already placed a bet in this round.' });
+    if (amount > user.balance) return sendJson(res, 400, { error: 'Not enough T Coins in your wallet.' });
+    user.balance -= amount;
+    addTx(user, -amount, 'GAME_BET', 'Aviator round ' + r.id + ' bet');
+    db.aviatorBets.unshift({ id:uid('AV'), userId:user.id, roundId:r.id, amount,
+      status:'active', payout:0, at:now() });
+    if (db.aviatorBets.length > 10000) db.aviatorBets = db.aviatorBets.slice(0,10000);
+    markPlayed(user); checkReferProgress(user); saveDb();
+    return sendJson(res, 200, { ok:true, balance:user.balance, roundId:r.id, amount });
+  }
+  if (p === '/api/aviator/cashout' && req.method === 'POST') {
+    if (needUser()) return;
+    const r = ensureAviatorRound();
+    if (r.phase !== 'flying') return sendJson(res, 400, { error: 'Cash Out is available only while the plane is flying.' });
+    const b = db.aviatorBets.find(x => x.roundId === r.id && x.userId === user.id);
+    if (!b || b.status !== 'active') return sendJson(res, 400, { error: 'No active bet to Cash Out.' });
+    const mult = aviatorMultiplier(r, now());
+    if (mult >= r.crashAt) {
+      ensureAviatorRound();
+      return sendJson(res, 400, { error: 'Too late. The plane has crashed.' });
+    }
+    const payout = Math.max(1, Math.floor(b.amount * mult));
+    b.status = 'cashed'; b.payout = payout; b.cashoutMultiplier = mult; b.settledAt = now();
+    user.balance += payout;
+    addTx(user, payout, 'GAME_WIN', 'Aviator round ' + r.id + ' cashed out at ' + mult.toFixed(2) + 'x');
+    user.totalRounds = (user.totalRounds || 0) + 1;
+    user.totalWins = (user.totalWins || 0) + 1;
+    user.winStreak = (user.winStreak || 0) + 1;
+    user.bestStreak = Math.max(user.bestStreak || 0, user.winStreak);
+    user.xp = (user.xp || 0) + 25;
+    const bonus = STREAK_BONUS[user.winStreak];
+    if (bonus) credit(user, bonus, 'STREAK_BONUS', user.winStreak + ' wins in a row bonus');
+    saveDb();
+    return sendJson(res, 200, { ok:true, balance:user.balance, payout, multiplier:mult });
+  }
+
   if (p === '/api/game') {
     const mine = user ? db.predictions.filter(x => x.userId === user.id && x.roundId === roundInfo().id) : [];
     return sendJson(res, 200, { round: publicRound(), paused: !gameOn('bigsmall'), games: gamesStatus(), lastResults: pastResults(10),
@@ -681,7 +818,8 @@ async function api(req, res, url) {
       bigsmall: byAt(db.predictions.filter(x => x.userId === user.id)).slice(0, 10).map(roundRow),
       coinflip: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'coinflip')).slice(0, 10).map(playRow),
       dice: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'dice')).slice(0, 10).map(playRow),
-      numberguess: byAt(db.numberBets.filter(x => x.userId === user.id)).slice(0, 10).map(numberRow)
+      numberguess: byAt(db.numberBets.filter(x => x.userId === user.id)).slice(0, 10).map(numberRow),
+       aviator: byAt(db.aviatorBets.filter(x => x.userId === user.id)).slice(0, 10).map(x => ({roundId:x.roundId, amount:x.amount, settled:x.status!=='active', won:x.status==='cashed', payout:x.payout||0, result:x.cashoutMultiplier ? x.cashoutMultiplier.toFixed(2)+'x' : x.status==='lost' ? 'CRASH' : 'LIVE', at:x.at}))
     };
     return sendJson(res, 200, { gameHistory,
       predictions: db.predictions.filter(x => x.userId === user.id).slice(0, 50)
@@ -1069,6 +1207,18 @@ async function api(req, res, url) {
     if (p === '/api/admin/games') {
       return sendJson(res, 200, { games: gamesStatus(), stats: gameStats(),
         names: GAME_NAMES });
+    }
+    if (p === '/api/admin/aviator') {
+      const state = aviatorPublicState(null);
+      return sendJson(res, 200, { state, stats:aviatorStats(),
+        recentRounds: [...new Set(db.aviatorBets.map(b=>b.roundId))].slice(0,20).map(id => {
+          const bets = db.aviatorBets.filter(b=>b.roundId===id);
+          const first = bets[0];
+          const round = id === state.round.id ? state.round : null;
+          return { id, bets:bets.length, entered:bets.reduce((sum,b)=>sum+b.amount,0),
+            paidOut:bets.reduce((sum,b)=>sum+(b.payout||0),0),
+            status:round ? round.phase.toUpperCase() : (bets.some(b=>b.status==='lost')?'FINISHED':'FINISHED') };
+        }) });
     }
     if (p === '/api/admin/game-toggle' && req.method === 'POST') {
       const g = String(body.game || '');
