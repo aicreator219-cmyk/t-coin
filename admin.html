@@ -189,12 +189,11 @@ canvas{width:100%;height:auto;display:block}
   </section>
 
   <section id="tab-game" class="hidden">
-    <div class="card"><h2>Game Control</h2>
-      <p class="muted" id="pauseState" style="margin-bottom:12px"></p>
-      <button class="red" id="pauseBtn" style="width:100%"></button>
-      <p class="muted" style="margin-top:10px">Pause only stops new bets and shows maintenance to users. Results stay fair and cannot be changed.</p>
+    <div class="card"><h2>Games On / Off</h2>
+      <p class="muted" style="margin-bottom:12px">Turn any game ON or OFF separately. You can keep only one game running and switch the others off. A switched-off game shows "Server Down \u2014 Play Next Game" to users and takes no bets. Results stay fair and cannot be changed or previewed.</p>
+      <div id="gameToggles"></div>
     </div>
-    <div class="card"><h2>Round History</h2><div class="list" id="roundList"></div></div>
+    <div class="card"><h2>BIG &amp; SMALL Round History</h2><div class="list" id="roundList"></div></div>
   </section>
 
   <section id="tab-more" class="hidden">
@@ -368,7 +367,7 @@ async function loadStats(){
        ['Membership Requests',s.pendingMembershipRequests||0],['Active Members',s.activeMembers||0],
        ['Total Refers',s.totalRefers||0],['Completed Refers',s.completedRefers||0],
        ['Unread Messages',s.unreadMessages],['Suspended',s.suspendedUsers],
-       ['Game', s.gamePaused ? 'PAUSED' : 'LIVE']]
+       ['BIG & SMALL', s.gamePaused ? 'OFF' : 'LIVE']]
       .map(x=>'<div class="stat"><b>'+x[1]+'</b><span>'+x[0]+'</span></div>').join('');
     $('roundInfo').innerHTML =
       '<div><span>Round</span><strong>#'+s.currentRound.id+'</strong></div>'+
@@ -627,22 +626,48 @@ $('chatPhoto').addEventListener('change', async () => {
   } catch(e){ toast(e.message); }
 });
 
-function renderPause(){
-  $('pauseState').textContent = gamePaused
-    ? 'Game is PAUSED (maintenance). Users cannot place bets.'
-    : 'Game is LIVE. Users can place bets.';
-  $('pauseBtn').textContent = gamePaused ? 'Resume Game' : 'Pause Game (Maintenance)';
-  $('pauseBtn').className = gamePaused ? 'green' : 'red';
-  $('pauseBtn').style.width = '100%';
+const GAME_LIST = [
+  {key:'bigsmall', name:'BIG & SMALL', sub:'50/50 round game, win 2x'},
+  {key:'coinflip', name:'Coin Flip', sub:'HEAD / TAIL, win 2x'},
+  {key:'dice', name:'Dice Roll', sub:'Number 1-3, win 3x'},
+  {key:'numberguess', name:'Number Guess', sub:'Number 1-10 round game, win 10x'}
+];
+let gamesOn = {bigsmall:true, coinflip:true, dice:true, numberguess:true};
+let gameStatsData = {};
+function renderPause(){ /* BIG & SMALL on/off now lives in the Games list below */ }
+function renderGameToggles(){
+  $('gameToggles').innerHTML = GAME_LIST.map(g => {
+    const on = gamesOn[g.key];
+    const st = gameStatsData[g.key] || {plays:0, today:0, entered:0, paidOut:0};
+    return '<div class="card" style="margin:12px 0;padding:16px">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
+      '<span><strong style="font-size:17px;color:var(--maroon)">' + g.name + '</strong> ' +
+      '<span class="pill ' + (on ? 'ok' : 'no') + '">' + (on ? 'ON - LIVE' : 'OFF - Server Down') + '</span><br>' +
+      '<span class="muted">' + g.sub + '</span></span>' +
+      '<button class="' + (on ? 'red' : 'green') + '" onclick="toggleGame(\'' + g.key + '\',' + (!on) + ')">' +
+      (on ? 'Turn OFF' : 'Turn ON') + '</button></div>' +
+      '<div class="stats" style="margin-top:12px">' +
+      [['Plays', st.plays], ['Plays Today', st.today], ['Coins Entered', st.entered],
+       ['Coins Paid Out', st.paidOut]]
+        .concat(st.rounds !== undefined ? [['Rounds Played', st.rounds]] : [])
+        .map(x => '<div class="stat"><b>' + x[1] + '</b><span>' + x[0] + '</span></div>').join('') +
+      '</div></div>';
+  }).join('');
 }
-$('pauseBtn').onclick = async () => {
-  try { const d = await post('/api/admin/game-pause', {paused: !gamePaused});
-    gamePaused = d.gamePaused; renderPause(); loadStats();
-    toast(gamePaused ? 'Game paused. Maintenance is ON.' : 'Game resumed.');
+window.toggleGame = async (game, enabled) => {
+  try {
+    const d = await post('/api/admin/game-toggle', {game, enabled});
+    gamesOn = d.games;
+    const g = GAME_LIST.find(x => x.key === game);
+    toast(g.name + (enabled ? ' is ON. Users can play it now.' : ' is OFF. Users will see Server Down.'));
+    renderGameToggles(); loadStats(); loadGame();
   } catch(e){ toast(e.message); }
 };
 async function loadGame(){
   try {
+    const gd = await api('/api/admin/games');
+    gamesOn = gd.games; gameStatsData = gd.stats || {};
+    renderGameToggles();
     const d = await api('/api/admin/rounds');
     gamePaused = !!d.gamePaused; renderPause();
     $('roundList').innerHTML = d.rounds.map(r =>

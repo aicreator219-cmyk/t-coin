@@ -158,6 +158,46 @@ nav .ic{font-size:18px}
 @media (prefers-reduced-motion:reduce){.refer-box{animation:none}}
 
 .admin-note{background:#FFF4E5;border:1.5px solid #F0C27B;color:#6b4a12;border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+
+/* extra games: coin flip, dice, number guess */
+.game-cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px}
+.game-card{margin:0!important;padding:16px;text-align:center;animation:boxIn .5s ease both}
+.game-card .gc-ic{font-size:34px;display:block;margin-bottom:6px}
+.game-card h3{color:var(--maroon);font-size:16px;margin-bottom:4px}
+.game-card .gc-status{font-size:12px;font-weight:800}
+.gc-on{color:var(--green)}.gc-off{color:var(--red)}
+.game-card button{margin-top:10px;padding:11px}
+.server-down{text-align:center;padding:8px 0}
+.server-down .sd-title{font-size:20px;font-weight:800;color:var(--red);margin-bottom:6px}
+.server-down .row{margin-top:14px}
+.coin-wrap{display:flex;justify-content:center;padding:14px 0}
+.coin{width:110px;height:110px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:17px;font-weight:800;color:#5a4300;text-align:center;
+  background:radial-gradient(circle at 35% 30%,#fff3b0,#f6d365 45%,#d4a017 80%,#b8860b);
+  border:5px solid #b8860b;box-shadow:0 10px 24px rgba(184,134,11,.4),inset 0 2px 6px rgba(255,255,255,.9)}
+.coin.flipping{animation:coinFlip 1.1s ease-in-out}
+@keyframes coinFlip{0%{transform:rotateY(0) translateY(0)}30%{transform:rotateY(540deg) translateY(-46px)}
+  65%{transform:rotateY(900deg) translateY(-10px)}100%{transform:rotateY(1080deg) translateY(0)}}
+.dice-wrap{display:flex;justify-content:center;padding:14px 0}
+.dice{width:104px;height:104px;border-radius:20px;background:linear-gradient(145deg,#ffffff,#efe9f2);
+  border:2px solid var(--grey);box-shadow:0 10px 24px rgba(82,28,50,.18);
+  display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr 1fr;padding:14px}
+.dice i{width:20px;height:20px;border-radius:50%;background:var(--maroon);align-self:center;justify-self:center;visibility:hidden}
+.dice.rolling{animation:diceRoll .9s ease-in-out}
+@keyframes diceRoll{0%{transform:rotate(0) translateY(0)}25%{transform:rotate(14deg) translateY(-26px)}
+  55%{transform:rotate(-12deg) translateY(-6px)}80%{transform:rotate(7deg)}100%{transform:rotate(0)}}
+.pick-row{display:flex;gap:12px;margin:12px 0}
+.pick-row button{flex:1;background:var(--grey);color:var(--maroon);font-size:18px;padding:16px 0}
+.pick-row button.on{background:var(--maroon);color:#fff}
+.num-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:12px 0}
+.num-grid button{background:var(--grey);color:var(--maroon);font-size:19px;padding:15px 0}
+.num-grid button.on{background:var(--maroon);color:#fff}
+.num-dot{background:var(--maroon)}
+body.vip .pick-row button.on,body.vip .num-grid button.on{background:linear-gradient(160deg,rgba(246,211,101,.95),rgba(184,134,11,.92));color:#2e2200}
+body.vvip .pick-row button.on,body.vvip .num-grid button.on{background:linear-gradient(160deg,rgba(125,211,252,.95),rgba(2,132,199,.92));color:#fff}
+body.vip .dice,body.vvip .dice{background:linear-gradient(145deg,rgba(255,255,255,.9),var(--glass));
+  border:1px solid var(--glass-edge);box-shadow:0 10px 24px var(--glass-shadow),inset 0 1px 0 rgba(255,255,255,.95)}
+@media (prefers-reduced-motion:reduce){.coin.flipping,.dice.rolling,.game-card{animation:none}}
 </style>
 </head>
 <body>
@@ -202,9 +242,68 @@ nav .ic{font-size:18px}
         <button class="small-btn" id="betSmall">SMALL</button>
       </div>
       <p class="center muted" style="margin-top:12px">Fair Game Play &middot; 50/50 &middot; Result is locked before the round starts. No bet can change it.</p>
-      <p class="center hidden" id="maintNote" style="margin-top:10px;font-weight:700;color:var(--red)">Game is under maintenance. Please try again later.</p>
+      <p class="center hidden" id="maintNote" style="margin-top:10px;font-weight:700;color:var(--red)">Server Down &mdash; Play Next Game</p>
+      <div class="server-down hidden" data-down="bigsmall"></div>
       <p class="center" id="myBet" style="margin-top:8px;font-weight:700;color:var(--maroon)"></p>
     </div>
+
+    <div class="game-cards" id="gameCards"></div>
+
+    <div class="card" id="section-coinflip">
+      <h2>Coin Flip</h2>
+      <div class="game-body" data-game="coinflip">
+        <div class="coin-wrap"><div class="coin" id="coinFace">T COIN</div></div>
+        <div class="pick-row" id="coinPicks">
+          <button data-pick="HEAD" class="on">HEAD</button>
+          <button data-pick="TAIL">TAIL</button>
+        </div>
+        <div class="chips" data-chips="coinAmount"></div>
+        <input id="coinAmount" type="number" min="1" value="1" inputmode="numeric">
+        <p class="muted" style="margin:-6px 0 12px">Minimum amount: 1 T Coin &middot; Correct side wins 2x</p>
+        <button class="btn" id="flipBtn">FLIP</button>
+        <p class="center" id="coinResult" style="margin-top:10px;font-weight:700"></p>
+      </div>
+      <div class="server-down hidden" data-down="coinflip"></div>
+    </div>
+
+    <div class="card" id="section-dice">
+      <h2>Dice Roll</h2>
+      <div class="game-body" data-game="dice">
+        <div class="dice-wrap"><div class="dice" id="diceFace"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="pick-row" id="dicePicks">
+          <button data-pick="1" class="on">1</button>
+          <button data-pick="2">2</button>
+          <button data-pick="3">3</button>
+        </div>
+        <div class="chips" data-chips="diceAmount"></div>
+        <input id="diceAmount" type="number" min="1" value="1" inputmode="numeric">
+        <p class="muted" style="margin:-6px 0 12px">Minimum amount: 1 T Coin &middot; Correct number wins 3x</p>
+        <button class="btn" id="rollBtn">ROLL</button>
+        <p class="center" id="diceResult" style="margin-top:10px;font-weight:700"></p>
+      </div>
+      <div class="server-down hidden" data-down="dice"></div>
+    </div>
+
+    <div class="card" id="section-numberguess">
+      <h2>Number Guess</h2>
+      <div class="game-body" data-game="numberguess">
+        <div class="row" style="align-items:center">
+          <div><div class="muted">Round</div><strong id="numRoundId">-</strong></div>
+          <div class="timer" id="numTimer">2:00</div>
+          <div style="text-align:right"><div class="muted">Status</div><strong id="numStatus">Open</strong></div>
+        </div>
+        <div class="num-grid" id="numGrid"></div>
+        <div class="chips" data-chips="numAmount"></div>
+        <input id="numAmount" type="number" min="1" value="1" inputmode="numeric">
+        <p class="muted" style="margin:-6px 0 12px">Minimum amount: 1 T Coin &middot; Exact number wins 10x</p>
+        <button class="btn" id="numBetBtn">Place Bet</button>
+        <p class="center" id="myNumBet" style="margin-top:8px;font-weight:700;color:var(--maroon)"></p>
+        <h2 style="margin-top:16px">Last 10 Numbers</h2>
+        <div class="results" id="lastNumbers"></div>
+      </div>
+      <div class="server-down hidden" data-down="numberguess"></div>
+    </div>
+
     <div class="card">
       <h2>Last 10 Results</h2>
       <div class="results" id="lastResults"></div>
@@ -407,7 +506,7 @@ $('changePassBtn').onclick = async () => {
 
 function showApp(){
   $('authView').classList.add('hidden'); $('appView').classList.remove('hidden');
-  renderMe(); refreshGame(); refreshLists(); loadAnnouncement(); loadRefer();
+  renderMe(); refreshGame(); refreshGames(); refreshLists(); loadAnnouncement(); loadRefer();
 }
 function renderMe(){
   if(!me) return;
@@ -482,7 +581,7 @@ async function refreshGame(){
     $('timer').textContent = Math.floor(s/60) + ':' + String(s%60).padStart(2,'0');
     $('roundStatus').textContent = g.paused ? 'Maintenance' : (g.round.locked ? 'Locked' : 'Open');
     $('roundStatus').style.color = (g.paused || g.round.locked) ? 'var(--red)' : 'var(--green)';
-    $('maintNote').classList.toggle('hidden', !g.paused);
+    if(g.games){ gamesOn = g.games; renderGames(); }
     $('betBig').disabled = $('betSmall').disabled = g.round.locked || g.paused;
     $('betBig').style.opacity = $('betSmall').style.opacity = (g.round.locked || g.paused) ? .5 : 1;
     $('myBet').textContent = g.myBets.length
@@ -514,11 +613,21 @@ async function refreshLists(){
       '<div><span>'+t.description+'<br><span class="muted">'+new Date(t.at).toLocaleString()+'</span></span>'+
       '<span class="'+(t.amount>=0?'pos':'neg')+'">'+(t.amount>=0?'+':'')+t.amount+'</span></div>').join('')
       : '<div><span class="muted">No transactions yet.</span></div>';
-    $('histList').innerHTML = h.predictions.length ? h.predictions.map(p =>
-      '<div><span>Round #'+p.roundId+' - '+p.pick+' ('+p.amount+')<br><span class="muted">'+
-      (p.settled ? 'Result: '+p.result : 'Waiting for result')+'</span></span>'+
-      (p.settled ? '<span class="'+(p.won?'pos':'neg')+'">'+(p.won?'You Win +'+p.payout:'You Lose -'+p.amount)+'</span>' : '<span class="muted">Live</span>')+
-      '</div>').join('') : '<div><span class="muted">No games played yet.</span></div>';
+    const histRows = []
+      .concat(h.predictions.map(p => ({at:p.at, html:
+        '<div><span>BIG &amp; SMALL Round #'+p.roundId+' - '+p.pick+' ('+p.amount+')<br><span class="muted">'+
+        (p.settled ? 'Result: '+p.result : 'Waiting for result')+'</span></span>'+
+        (p.settled ? '<span class="'+(p.won?'pos':'neg')+'">'+(p.won?'You Win +'+p.payout:'You Lose -'+p.amount)+'</span>' : '<span class="muted">Live</span>')+'</div>'})))
+      .concat((h.plays||[]).map(p => ({at:p.at, html:
+        '<div><span>'+(p.game==='coinflip'?'Coin Flip':'Dice Roll')+' - '+p.pick+' ('+p.amount+')<br><span class="muted">Result: '+p.result+'</span></span>'+
+        '<span class="'+(p.won?'pos':'neg')+'">'+(p.won?'You Win +'+p.payout:'You Lose -'+p.amount)+'</span></div>'})))
+      .concat((h.numberBets||[]).map(p => ({at:p.at, html:
+        '<div><span>Number Guess Round #'+p.roundId+' - Number '+p.number+' ('+p.amount+')<br><span class="muted">'+
+        (p.settled ? 'Result: '+p.result : 'Waiting for result')+'</span></span>'+
+        (p.settled ? '<span class="'+(p.won?'pos':'neg')+'">'+(p.won?'You Win +'+p.payout:'You Lose -'+p.amount)+'</span>' : '<span class="muted">Live</span>')+'</div>'})))
+      .sort((a,b) => b.at - a.at).slice(0, 60);
+    $('histList').innerHTML = histRows.length ? histRows.map(r => r.html).join('')
+      : '<div><span class="muted">No games played yet.</span></div>';
     const lb = await api('/api/leaderboard');
     $('leaderboard').innerHTML = lb.leaderboard.length ? lb.leaderboard.map(r =>
       '<div><span class="'+(r.tier==='vip'?'lb-vip':r.tier==='vvip'?'lb-vvip':'')+'">#'+r.rank+' '+(r.membership?'\u265B ':'')+r.username+(r.membership?' ('+r.membership+')':'')+'</span><strong>'+r.balance+' T Coins</strong></div>').join('')
@@ -574,6 +683,155 @@ function chatMsgHtml(m, mine){
   else if(m.photoExpired) h += '<div class="photo-expired">Photo expired</div>';
   if(m.text) h += '<div>' + m.text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</div>';
   return h + '</div>';
+}
+
+
+/* extra games */
+const GAME_INFO = [
+  {key:'bigsmall', name:'BIG & SMALL', icon:'\u25B2\u25BC', sub:'Win 2x', target:'page-home'},
+  {key:'coinflip', name:'Coin Flip', icon:'\uD83E\uDE99', sub:'HEAD / TAIL \u00B7 Win 2x', target:'section-coinflip'},
+  {key:'dice', name:'Dice Roll', icon:'\uD83C\uDFB2', sub:'1, 2 or 3 \u00B7 Win 3x', target:'section-dice'},
+  {key:'numberguess', name:'Number Guess', icon:'\uD83D\uDD22', sub:'1 to 10 \u00B7 Win 10x', target:'section-numberguess'}
+];
+let gamesOn = {bigsmall:true, coinflip:true, dice:true, numberguess:true};
+let coinPick = 'HEAD', dicePick = 1, numPick = 1, playing = false;
+function scrollToGame(key){
+  const g = GAME_INFO.find(x => x.key === key);
+  const el = document.getElementById(g && g.target);
+  if(el) el.scrollIntoView({behavior:'smooth', block:'start'});
+}
+window.scrollToGame = scrollToGame;
+let lastGamesJson = '';
+function renderGames(){
+  const gj = JSON.stringify(gamesOn);
+  if(gj === lastGamesJson && $('gameCards').children.length) return;
+  lastGamesJson = gj;
+  $('gameCards').innerHTML = GAME_INFO.map(g => {
+    const on = gamesOn[g.key];
+    return '<div class="card game-card"><span class="gc-ic">' + g.icon + '</span><h3>' + g.name + '</h3>' +
+      '<div class="muted">' + g.sub + '</div>' +
+      '<div class="gc-status ' + (on ? 'gc-on' : 'gc-off') + '">' + (on ? 'LIVE' : 'Server Down') + '</div>' +
+      '<button class="' + (on ? 'btn' : 'ghost') + '" onclick="scrollToGame(\'' + g.key + '\')">' +
+      (on ? 'Play Now' : 'View') + '</button></div>';
+  }).join('');
+  GAME_INFO.forEach(g => {
+    const on = gamesOn[g.key];
+    document.querySelectorAll('[data-game="' + g.key + '"]').forEach(el => el.classList.toggle('hidden', !on));
+    document.querySelectorAll('[data-down="' + g.key + '"]').forEach(el => {
+      el.classList.toggle('hidden', on);
+      if(!on){
+        const others = GAME_INFO.filter(x => x.key !== g.key && gamesOn[x.key]);
+        el.innerHTML = '<div class="sd-title">Server Down \u2014 Play Next Game</div>' +
+          '<p class="muted">' + g.name + ' is closed right now. Try another game:</p>' +
+          (others.length ? '<div class="row">' + others.map(o =>
+            '<button class="btn" onclick="scrollToGame(\'' + o.key + '\')">' + o.name + '</button>').join('') + '</div>'
+            : '<p class="muted" style="margin-top:10px">All games are down right now. Please try again later.</p>');
+      }
+    });
+  });
+  // BIG/SMALL controls follow its own on/off
+  const bsOn = gamesOn.bigsmall;
+  $('maintNote').classList.toggle('hidden', bsOn);
+}
+function makeChips(inputId){
+  const box = document.querySelector('[data-chips="' + inputId + '"]');
+  if(!box) return;
+  [1,5,10,25,50,100].forEach(v => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (v === 1 ? ' on' : ''); b.textContent = v;
+    b.onclick = () => { $(inputId).value = v;
+      [...box.children].forEach(c => c.classList.remove('on')); b.classList.add('on'); };
+    box.appendChild(b);
+  });
+}
+['coinAmount','diceAmount','numAmount'].forEach(makeChips);
+document.querySelectorAll('#coinPicks button').forEach(b => b.onclick = () => {
+  coinPick = b.dataset.pick;
+  document.querySelectorAll('#coinPicks button').forEach(x => x.classList.toggle('on', x === b));
+});
+document.querySelectorAll('#dicePicks button').forEach(b => b.onclick = () => {
+  dicePick = Number(b.dataset.pick);
+  document.querySelectorAll('#dicePicks button').forEach(x => x.classList.toggle('on', x === b));
+  showDice(dicePick);
+});
+const DICE_PIPS = {1:[4], 2:[0,8], 3:[0,4,8]};
+function showDice(n){
+  const pips = $('diceFace').children;
+  for(let i = 0; i < 9; i++) pips[i].style.visibility = DICE_PIPS[n].includes(i) ? 'visible' : 'hidden';
+}
+showDice(1);
+for(let n = 1; n <= 10; n++){
+  const b = document.createElement('button');
+  b.textContent = n; if(n === 1) b.className = 'on';
+  b.onclick = () => { numPick = n;
+    [...$('numGrid').children].forEach(x => x.classList.toggle('on', Number(x.textContent) === n)); };
+  $('numGrid').appendChild(b);
+}
+function newRequestId(){ return 'r' + Date.now() + Math.random().toString(36).slice(2, 10); }
+$('flipBtn').onclick = async () => {
+  if(playing) return; playing = true; $('flipBtn').disabled = true;
+  const coin = $('coinFace');
+  coin.classList.remove('flipping'); void coin.offsetWidth; coin.classList.add('flipping');
+  coin.textContent = '?';
+  try {
+    const amount = Math.floor(Number($('coinAmount').value));
+    const d = await post('/api/play/coinflip', {pick: coinPick, amount, requestId: newRequestId()});
+    setTimeout(() => {
+      coin.textContent = d.result;
+      $('coinResult').textContent = d.won ? 'You Win +' + d.payout + ' T Coins'
+        : 'You Lose -' + d.amount + ' T Coins';
+      $('coinResult').style.color = d.won ? 'var(--green)' : 'var(--red)';
+      refreshMe(); refreshLists();
+    }, 1100);
+  } catch(e){ coin.textContent = 'T COIN'; toast(e.message); refreshGames(); }
+  setTimeout(() => { playing = false; $('flipBtn').disabled = false; }, 1200);
+};
+$('rollBtn').onclick = async () => {
+  if(playing) return; playing = true; $('rollBtn').disabled = true;
+  const dice = $('diceFace');
+  dice.classList.remove('rolling'); void dice.offsetWidth; dice.classList.add('rolling');
+  const spin = setInterval(() => showDice(1 + Math.floor(Math.random() * 3)), 110);
+  try {
+    const amount = Math.floor(Number($('diceAmount').value));
+    const d = await post('/api/play/dice', {pick: dicePick, amount, requestId: newRequestId()});
+    setTimeout(() => {
+      clearInterval(spin); showDice(d.result);
+      $('diceResult').textContent = d.won ? 'You Win +' + d.payout + ' T Coins'
+        : 'You Lose -' + d.amount + ' T Coins';
+      $('diceResult').style.color = d.won ? 'var(--green)' : 'var(--red)';
+      refreshMe(); refreshLists();
+    }, 900);
+  } catch(e){ clearInterval(spin); showDice(dicePick); toast(e.message); refreshGames(); }
+  setTimeout(() => { playing = false; $('rollBtn').disabled = false; }, 1000);
+};
+$('numBetBtn').onclick = async () => {
+  try {
+    const amount = Math.floor(Number($('numAmount').value));
+    await post('/api/number/bet', {number: numPick, amount});
+    toast('Your pick: Number ' + numPick + ' - ' + amount + ' T Coins placed.');
+    refreshMe(); refreshGames();
+  } catch(e){ toast(e.message); refreshGames(); }
+};
+let lastNumRoundId = null;
+async function refreshGames(){
+  try {
+    const g = await api('/api/games');
+    gamesOn = g.games || gamesOn;
+    renderGames();
+    if(lastNumRoundId !== null && g.numberRound.id !== lastNumRoundId){ refreshMe(); refreshLists(); }
+    lastNumRoundId = g.numberRound.id;
+    $('numRoundId').textContent = '#' + g.numberRound.id;
+    const s = g.numberRound.secondsLeft;
+    $('numTimer').textContent = Math.floor(s/60) + ':' + String(s%60).padStart(2,'0');
+    $('numStatus').textContent = g.numberRound.locked ? 'Locked' : 'Open';
+    $('numStatus').style.color = g.numberRound.locked ? 'var(--red)' : 'var(--green)';
+    $('numBetBtn').disabled = g.numberRound.locked;
+    $('numBetBtn').style.opacity = g.numberRound.locked ? .5 : 1;
+    $('myNumBet').textContent = g.myNumberBets.length
+      ? 'Your pick: ' + g.myNumberBets.map(b => 'Number ' + b.number + ' (' + b.amount + ')').join(', ') : '';
+    $('lastNumbers').innerHTML = g.lastNumberResults.map(r =>
+      '<div class="dot num-dot" title="Round ' + r.id + '">' + r.result + '</div>').join('');
+  } catch(e){}
 }
 
 /* wallet / chat */
@@ -716,7 +974,7 @@ document.querySelectorAll('#bottomNav button').forEach(b => {
 (async () => {
   try { me = (await api('/api/me')).user; showApp(); }
   catch(e){ $('authView').classList.remove('hidden'); }
-  setInterval(() => { if(me) refreshGame(); }, 1000);
+  setInterval(() => { if(me){ refreshGame(); refreshGames(); } }, 1000);
   setInterval(() => { if(me && $('chatModal').classList.contains('open')) loadChat(); }, 4000);
 })();
 </script>

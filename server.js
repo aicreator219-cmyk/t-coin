@@ -38,12 +38,16 @@ function normalizeDb() {
       predictions: [], sessions: {}, adminSessions: {}, announcement: '', announcementPhoto: '',
       membershipRequests: [], adminLog: [], gamePaused: false };
   }
-  for (const k of ['users','transactions','requests','messages','predictions','membershipRequests']) db[k] = db[k] || [];
+  for (const k of ['users','transactions','requests','messages','predictions','membershipRequests','plays','numberBets']) db[k] = db[k] || [];
+  if (!db.gameEnabled || typeof db.gameEnabled !== 'object') db.gameEnabled = {};
+  for (const g of ['bigsmall','coinflip','dice','numberguess'])
+    if (typeof db.gameEnabled[g] !== 'boolean') db.gameEnabled[g] = true;
   db.sessions = db.sessions || {}; db.adminSessions = db.adminSessions || {};
   if (typeof db.announcement !== 'string') db.announcement = '';
   if (typeof db.announcementPhoto !== 'string') db.announcementPhoto = '';
   db.adminLog = db.adminLog || [];
   if (typeof db.gamePaused !== 'boolean') db.gamePaused = false;
+  if (db.gamePaused) { db.gameEnabled.bigsmall = false; db.gamePaused = false; } // legacy pause -> BIG/SMALL off
   if (!db.secret) db.secret = crypto.randomBytes(32).toString('hex');
   if (!db.nextUser) db.nextUser = 1001;
   // refer codes for users created before the refer system existed
@@ -302,6 +306,79 @@ function settle() {
 }
 
 
+
+/* ---------- extra fair games: Coin Flip, Dice Roll, Number Guess ----------
+   Coin Flip: HEAD/TAIL, fair 50/50, win pays 2x total.
+   Dice Roll: pick 1-3, fair 1-in-3, win pays 3x total.
+   Number Guess: pick 1-10, round result fixed before bets by HMAC with the
+   server secret (same commitment pattern as BIG/SMALL), exact number pays
+   10x total. No house edge, no admin result control or preview. */
+const GAME_NAMES = { bigsmall: 'BIG & SMALL', coinflip: 'Coin Flip', dice: 'Dice Roll', numberguess: 'Number Guess' };
+function gameOn(g) { return !!(db.gameEnabled && db.gameEnabled[g]); }
+function gamesStatus() {
+  return { bigsmall: gameOn('bigsmall'), coinflip: gameOn('coinflip'),
+    dice: gameOn('dice'), numberguess: gameOn('numberguess') };
+}
+function numberRoundInfo(at) {
+  const t = at || now();
+  const id = Math.floor(t / ROUND_MS);
+  const start = id * ROUND_MS, end = start + ROUND_MS;
+  const mac = crypto.createHmac('sha256', db.secret).update('number-round:' + id).digest();
+  const result = (mac.readUInt32BE(0) % 10) + 1;
+  const salt = crypto.createHmac('sha256', db.secret).update('number-salt:' + id).digest('hex');
+  const commit = crypto.createHash('sha256').update('number:' + id + ':' + result + ':' + salt).digest('hex');
+  return { id, start, end, result, salt, commit,
+    locked: t >= end - LOCK_MS, secondsLeft: Math.max(0, Math.ceil((end - t) / 1000)) };
+}
+function publicNumberRound() {
+  const r = numberRoundInfo();
+  return { id: r.id, endsAt: r.end, secondsLeft: r.secondsLeft, locked: r.locked,
+    commit: r.commit, durationSeconds: ROUND_MS / 1000 };
+}
+function pastNumberResults(limit) {
+  const cur = numberRoundInfo().id, out = [];
+  for (let i = 1; i <= (limit || 10); i++) {
+    const r = numberRoundInfo((cur - i) * ROUND_MS + 1);
+    out.push({ id: r.id, result: r.result, commit: r.commit, salt: r.salt });
+  }
+  return out;
+}
+function settleNumberBets() {
+  const cur = numberRoundInfo().id;
+  let changed = false;
+  for (const b of db.numberBets) {
+    if (b.settled || b.roundId >= cur) continue;
+    const r = numberRoundInfo(b.roundId * ROUND_MS + 1);
+    const user = db.users.find(u => u.id === b.userId);
+    b.settled = true; b.result = r.result; changed = true;
+    if (!user) continue;
+    user.totalRounds = (user.totalRounds || 0) + 1;
+    user.xp = (user.xp || 0) + 10;
+    if (b.number === r.result) {
+      b.won = true; b.payout = b.amount * 10;
+      user.totalWins = (user.totalWins || 0) + 1; user.xp += 15;
+      credit(user, b.payout, 'GAME_WIN', 'Number Guess round ' + b.roundId + ' - number ' + b.number + ' won');
+    } else {
+      b.won = false; b.payout = 0;
+      addTx(user, 0, 'GAME_LOSE', 'Number Guess round ' + b.roundId + ' - number ' + b.number + ' lost');
+    }
+  }
+  if (changed) saveDb();
+}
+function gameStats() {
+  const today = istDate();
+  const sum = (arr, f) => arr.reduce((s, x) => s + f(x), 0);
+  const bs = db.predictions, cf = db.plays.filter(x => x.game === 'coinflip'),
+    dc = db.plays.filter(x => x.game === 'dice'), ng = db.numberBets;
+  const mk = arr => ({ plays: arr.length,
+    today: arr.filter(x => istDate(x.at) === today).length,
+    entered: sum(arr, x => x.amount),
+    paidOut: sum(arr.filter(x => x.settled !== false), x => x.payout || 0) });
+  return { bigsmall: Object.assign(mk(bs), { rounds: new Set(bs.map(x => x.roundId)).size }),
+    coinflip: mk(cf), dice: mk(dc),
+    numberguess: Object.assign(mk(ng), { rounds: new Set(ng.map(x => x.roundId)).size }) };
+}
+
 /* ---------- play-day streak (Asia/Kolkata) ---------- */
 function istDate(t) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(t || now()));
@@ -386,7 +463,7 @@ function publicUser(u) {
 
 /* ---------- API ---------- */
 async function api(req, res, url) {
-  settle();
+  settle(); settleNumberBets();
   if (url.pathname.includes('/chat') || url.pathname === '/api/admin/threads') cleanupExpiredPhotos();
   const p = url.pathname;
   const body = req.method === 'POST' ? await readBody(req) : {};
@@ -455,7 +532,7 @@ async function api(req, res, url) {
 
   if (p === '/api/game') {
     const mine = user ? db.predictions.filter(x => x.userId === user.id && x.roundId === roundInfo().id) : [];
-    return sendJson(res, 200, { round: publicRound(), paused: !!db.gamePaused, lastResults: pastResults(10),
+    return sendJson(res, 200, { round: publicRound(), paused: !gameOn('bigsmall'), games: gamesStatus(), lastResults: pastResults(10),
       myBets: mine.map(x => ({ pick: x.pick, amount: x.amount })) });
   }
   if (p === '/api/bet' && req.method === 'POST') {
@@ -463,7 +540,7 @@ async function api(req, res, url) {
     const pick = body.pick === 'BIG' || body.pick === 'SMALL' ? body.pick : null;
     const amount = Math.floor(Number(body.amount));
     const r = roundInfo();
-    if (db.gamePaused) return sendJson(res, 400, { error: 'Game is under maintenance. Please try later.' });
+    if (!gameOn('bigsmall')) return sendJson(res, 400, { error: 'Server Down \u2014 Play Next Game' });
     if (!pick) return sendJson(res, 400, { error: 'Choose BIG or SMALL.' });
     if (!amount || amount < 1) return sendJson(res, 400, { error: 'Minimum amount is 1 T Coin.' });
     if (amount > user.balance) return sendJson(res, 400, { error: 'Not enough T Coins in your wallet.' });
@@ -477,11 +554,87 @@ async function api(req, res, url) {
     saveDb();
     return sendJson(res, 200, { ok: true, balance: user.balance, roundId: r.id });
   }
+
+  if (p === '/api/games') {
+    const mine = user ? db.numberBets.filter(x => x.userId === user.id && x.roundId === numberRoundInfo().id) : [];
+    return sendJson(res, 200, { games: gamesStatus(), numberRound: publicNumberRound(),
+      lastNumberResults: pastNumberResults(10),
+      myNumberBets: mine.map(x => ({ number: x.number, amount: x.amount })) });
+  }
+  if ((p === '/api/play/coinflip' || p === '/api/play/dice') && req.method === 'POST') {
+    if (needUser()) return;
+    const game = p === '/api/play/coinflip' ? 'coinflip' : 'dice';
+    if (!gameOn(game)) return sendJson(res, 400, { error: 'Server Down \u2014 Play Next Game' });
+    const amount = Math.floor(Number(body.amount));
+    if (!amount || amount < 1) return sendJson(res, 400, { error: 'Minimum amount is 1 T Coin.' });
+    // duplicate / double-click protection: same requestId returns the same play
+    const requestId = String(body.requestId || '').slice(0, 64);
+    if (requestId) {
+      const dup = db.plays.find(x => x.userId === user.id && x.requestId === requestId);
+      if (dup) return sendJson(res, 200, { ok: true, duplicate: true, game: dup.game,
+        pick: dup.pick, result: dup.result, amount: dup.amount, won: dup.won,
+        payout: dup.payout, balance: user.balance });
+    }
+    let pick, result, mult;
+    if (game === 'coinflip') {
+      pick = body.pick === 'HEAD' || body.pick === 'TAIL' ? body.pick : null;
+      if (!pick) return sendJson(res, 400, { error: 'Choose HEAD or TAIL.' });
+      result = crypto.randomInt(2) === 0 ? 'HEAD' : 'TAIL'; mult = 2;
+    } else {
+      pick = Math.floor(Number(body.pick));
+      if (![1, 2, 3].includes(pick)) return sendJson(res, 400, { error: 'Choose number 1, 2 or 3.' });
+      result = crypto.randomInt(3) + 1; mult = 3;
+    }
+    if (amount > user.balance) return sendJson(res, 400, { error: 'Not enough T Coins in your wallet.' });
+    const won = pick === result;
+    const payout = won ? amount * mult : 0;
+    user.balance -= amount;
+    addTx(user, -amount, 'GAME_BET', GAME_NAMES[game] + ' - ' + pick);
+    const play = { id: uid('G'), userId: user.id, game, pick, result, amount,
+      won, payout, settled: true, requestId, at: now() };
+    db.plays.unshift(play);
+    if (db.plays.length > 5000) db.plays = db.plays.slice(0, 5000);
+    user.totalRounds = (user.totalRounds || 0) + 1;
+    user.xp = (user.xp || 0) + 10;
+    if (won) {
+      user.totalWins = (user.totalWins || 0) + 1; user.xp += 15;
+      credit(user, payout, 'GAME_WIN', GAME_NAMES[game] + ' - ' + pick + ' won');
+    } else {
+      addTx(user, 0, 'GAME_LOSE', GAME_NAMES[game] + ' - ' + pick + ' lost');
+    }
+    markPlayed(user);
+    saveDb();
+    return sendJson(res, 200, { ok: true, game, pick, result, amount, won, payout, balance: user.balance });
+  }
+  if (p === '/api/number/bet' && req.method === 'POST') {
+    if (needUser()) return;
+    if (!gameOn('numberguess')) return sendJson(res, 400, { error: 'Server Down \u2014 Play Next Game' });
+    const number = Math.floor(Number(body.number));
+    const amount = Math.floor(Number(body.amount));
+    const r = numberRoundInfo();
+    if (!number || number < 1 || number > 10) return sendJson(res, 400, { error: 'Choose a number from 1 to 10.' });
+    if (!amount || amount < 1) return sendJson(res, 400, { error: 'Minimum amount is 1 T Coin.' });
+    if (amount > user.balance) return sendJson(res, 400, { error: 'Not enough T Coins in your wallet.' });
+    if (r.locked) return sendJson(res, 400, { error: 'Round is locked. Wait for the next round.' });
+    user.balance -= amount;
+    addTx(user, -amount, 'GAME_BET', 'Number Guess round ' + r.id + ' - number ' + number);
+    db.numberBets.unshift({ id: uid('N'), userId: user.id, roundId: r.id, number, amount,
+      settled: false, at: now() });
+    markPlayed(user);
+    saveDb();
+    return sendJson(res, 200, { ok: true, balance: user.balance, roundId: r.id, number });
+  }
   if (p === '/api/history') {
     if (needUser()) return;
     return sendJson(res, 200, {
       predictions: db.predictions.filter(x => x.userId === user.id).slice(0, 50)
         .map(x => ({ roundId: x.roundId, pick: x.pick, amount: x.amount, settled: x.settled,
+          result: x.result || null, won: x.won === undefined ? null : x.won, payout: x.payout || 0, at: x.at })),
+      plays: db.plays.filter(x => x.userId === user.id).slice(0, 50)
+        .map(x => ({ game: x.game, pick: x.pick, result: x.result, amount: x.amount,
+          won: x.won, payout: x.payout || 0, at: x.at })),
+      numberBets: db.numberBets.filter(x => x.userId === user.id).slice(0, 50)
+        .map(x => ({ roundId: x.roundId, number: x.number, amount: x.amount, settled: x.settled,
           result: x.result || null, won: x.won === undefined ? null : x.won, payout: x.payout || 0, at: x.at })),
       transactions: db.transactions.filter(x => x.userId === user.id).slice(0, 100) });
   }
@@ -681,7 +834,8 @@ async function api(req, res, url) {
       const today = istDate();
       const todayBets = db.predictions.filter(x => istDate(x.at) === today);
       return sendJson(res, 200, {
-        gamePaused: !!db.gamePaused,
+        gamePaused: !gameOn('bigsmall'),
+        games: gamesStatus(), gameStats: gameStats(),
         storage: storageStatus,
         storageError: storageError,
         totalCoinsInWallets: db.users.reduce((s, u) => s + u.balance, 0),
@@ -820,13 +974,27 @@ async function api(req, res, url) {
           bigCount: bets.filter(x => x.pick === 'BIG').length,
           smallCount: bets.filter(x => x.pick === 'SMALL').length });
       }
-      return sendJson(res, 200, { rounds: out, gamePaused: !!db.gamePaused });
+      return sendJson(res, 200, { rounds: out, gamePaused: !gameOn('bigsmall'), games: gamesStatus() });
+    }
+    if (p === '/api/admin/games') {
+      return sendJson(res, 200, { games: gamesStatus(), stats: gameStats(),
+        names: GAME_NAMES });
+    }
+    if (p === '/api/admin/game-toggle' && req.method === 'POST') {
+      const g = String(body.game || '');
+      if (!GAME_NAMES[g]) return sendJson(res, 400, { error: 'Unknown game.' });
+      db.gameEnabled[g] = !!body.enabled;
+      logAdmin(body.enabled ? 'GAME_ON' : 'GAME_OFF',
+        GAME_NAMES[g] + (body.enabled ? ' turned ON' : ' turned OFF (Server Down for users)'));
+      saveDb();
+      return sendJson(res, 200, { ok: true, games: gamesStatus() });
     }
     if (p === '/api/admin/game-pause' && req.method === 'POST') {
-      db.gamePaused = !!body.paused;
-      logAdmin(db.gamePaused ? 'GAME_PAUSE' : 'GAME_RESUME', db.gamePaused ? 'Maintenance mode ON' : 'Game resumed');
+      db.gameEnabled.bigsmall = !body.paused;
+      logAdmin(body.paused ? 'GAME_OFF' : 'GAME_ON',
+        'BIG & SMALL' + (body.paused ? ' turned OFF (Server Down for users)' : ' turned ON'));
       saveDb();
-      return sendJson(res, 200, { ok: true, gamePaused: db.gamePaused });
+      return sendJson(res, 200, { ok: true, gamePaused: !gameOn('bigsmall'), games: gamesStatus() });
     }
     if (p === '/api/admin/refer') {
       const q = (url.searchParams.get('q') || '').toLowerCase();
