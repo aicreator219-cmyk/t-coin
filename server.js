@@ -71,6 +71,7 @@ function normalizeDb() {
     seenCodes.add(String(u.referCode).toUpperCase());
   }
   pruneGameRecords();
+  normalizeAiHelp();
 }
 function makeReferCode(seen) {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -356,10 +357,219 @@ function cleanupExpiredPhotos() {
   const cutoff = now() - PHOTO_TTL_MS;
   let changed = false;
   for (const m of db.messages) {
-    if (m.photo && (m.at || 0) < cutoff) { delete m.photo; m.photoExpired = true; changed = true; }
+    if (m.photo && m.from !== 'ai' && (m.at || 0) < cutoff) { delete m.photo; m.photoExpired = true; changed = true; }
   }
   if (changed) saveDb();
   return changed;
+}
+
+/* ---------- AI Help Dost ----------
+   Vishay (category) -> sawal -> jawab. 10 game ke vishay pehle se bane hain;
+   admin panel se naye vishay/sawal/jawab/photo jode ja sakte hain.
+   AI sirf game khelna batata hai. Coin/membership/paise ka sawal aur jo
+   sawal samajh na aaye, wo admin support chat me jata hai (needsAdmin). */
+const AI_PHOTO_MAX = 600 * 1024; // admin ke jawab ki photo, hamesha ke liye save hoti hai
+function aiQ(q, a, qHi, aHi) {
+  return { id: uid('AQ'), q, a, qHi: qHi || '', aHi: aHi || '', photo: '', enabled: true };
+}
+function aiSeedCategories() {
+  const C = (builtin, name, nameHi, qs) => ({ id: uid('AC'), builtin, name, nameHi, enabled: true, questions: qs });
+  return [
+    C('bigsmall', 'BIG & SMALL', 'BIG और SMALL', [
+      aiQ('How do I play BIG & SMALL?',
+        'Every 1 minute a new round starts. Choose BIG or SMALL, write your coins and tap Place Bet. Bets close in the last 10 seconds. When the timer ends, the result comes.',
+        'BIG और SMALL कैसे खेलूं?',
+        'हर 1 मिनट में नया राउंड शुरू होता है। BIG या SMALL चुनें, कॉइन लिखें और Place Bet दबाएं। आखिरी 10 सेकंड में बेट बंद हो जाती है। टाइमर ख़त्म होते ही रिज़ल्ट आ जाता है।'),
+      aiQ('How much do I win in BIG & SMALL?',
+        'If your side wins, you get 2x coins. Example: bet 10 coins, win 20 coins total. If your side loses, the bet coins are gone.',
+        'BIG और SMALL में जीतने पर कितना मिलता है?',
+        'आपकी तरफ जीती तो 2x कॉइन मिलते हैं। जैसे 10 कॉइन लगाए तो कुल 20 कॉइन मिलेंगे। तरफ हारी तो लगाए कॉइन चले जाएंगे।'),
+      aiQ('Is the BIG & SMALL result fair?',
+        'Yes. The result is locked before the round starts and no bet can change it. It is a fair 50/50 game.',
+        'क्या BIG और SMALL का रिज़ल्ट फेयर है?',
+        'हां। रिज़ल्ट राउंड शुरू होने से पहले लॉक हो जाता है और कोई बेट उसे बदल नहीं सकती। यह फेयर 50/50 गेम है।')
+    ]),
+    C('coinflip', 'Coin Flip', 'कॉइन फ्लिप', [
+      aiQ('How do I play Coin Flip?',
+        'Choose HEAD or TAIL, write your coins and tap FLIP. The coin flips and the result comes at once.',
+        'कॉइन फ्लिप कैसे खेलूं?',
+        'HEAD या TAIL चुनें, कॉइन लिखें और FLIP दबाएं। कॉइन उछलेगा और रिज़ल्ट तुरंत आ जाएगा।'),
+      aiQ('How much do I win in Coin Flip?',
+        'Correct side wins 2x coins. Example: 10 coins on HEAD, HEAD comes, you get 20 coins total.',
+        'कॉइन फ्लिप में जीतने पर कितना मिलता है?',
+        'सही तरफ पर 2x कॉइन मिलते हैं। जैसे HEAD पर 10 कॉइन, HEAD आया तो कुल 20 कॉइन मिलेंगे।'),
+      aiQ('What are the chances in Coin Flip?',
+        'It is a fair 50/50 game - HEAD and TAIL have equal chance every time.',
+        'कॉइन फ्लिप में जीत का चांस कितना है?',
+        'यह फेयर 50/50 गेम है - हर बार HEAD और TAIL का बराबर चांस होता है।')
+    ]),
+    C('dice', 'Dice Roll', 'डाइस रोल', [
+      aiQ('How do I play Dice Roll?',
+        'Pick one number - 1, 2 or 3. Write your coins and tap ROLL. If the dice shows your number, you win.',
+        'डाइस रोल कैसे खेलूं?',
+        'एक नंबर चुनें - 1, 2 या 3। कॉइन लिखें और ROLL दबाएं। डाइस पर आपका नंबर आया तो आप जीते।'),
+      aiQ('How much do I win in Dice Roll?',
+        'Correct number wins 3x coins. Example: 10 coins on number 2, dice shows 2, you get 30 coins total.',
+        'डाइस रोल में जीतने पर कितना मिलता है?',
+        'सही नंबर पर 3x कॉइन मिलते हैं। जैसे नंबर 2 पर 10 कॉइन, डाइस पर 2 आया तो कुल 30 कॉइन मिलेंगे।'),
+      aiQ('Which numbers can come in Dice Roll?',
+        'Only 1, 2 and 3 can come. Each number has equal chance.',
+        'डाइस रोल में कौन से नंबर आ सकते हैं?',
+        'सिर्फ़ 1, 2 और 3 आ सकते हैं। हर नंबर का बराबर चांस होता है।')
+    ]),
+    C('numberguess', 'Number Guess', 'नंबर गेस', [
+      aiQ('How do I play Number Guess?',
+        'Pick one number from 1 to 10, write your coins and place your bet. A new round comes every 2 minutes and one number wins.',
+        'नंबर गेस कैसे खेलूं?',
+        '1 से 10 में से एक नंबर चुनें, कॉइन लिखें और बेट लगाएं। हर 2 मिनट में नया राउंड आता है और एक नंबर जीतता है।'),
+      aiQ('How much do I win in Number Guess?',
+        'Exact number wins 10x coins. Example: 10 coins on number 7, number 7 comes, you get 100 coins total.',
+        'नंबर गेस में जीतने पर कितना मिलता है?',
+        'एकदम सही नंबर पर 10x कॉइन मिलते हैं। जैसे नंबर 7 पर 10 कॉइन, 7 आया तो कुल 100 कॉइन मिलेंगे।'),
+      aiQ('Can I bet on more than one number?',
+        'Yes, you can place bets on different numbers in the same round. Only the exact winning number pays.',
+        'क्या मैं एक से ज़्यादा नंबर पर बेट लगा सकता हूं?',
+        'हां, एक ही राउंड में अलग-अलग नंबरों पर बेट लगा सकते हैं। सिर्फ़ जीतने वाले सही नंबर पर ही इनाम मिलता है।')
+    ]),
+    C('treasure', 'Treasure Box', 'ट्रेज़र बॉक्स', [
+      aiQ('How do I play Treasure Box?',
+        'There are 10 boxes. 3 boxes hide treasure and 7 hide a bomb. Write your coins, then tap only one box to open it.',
+        'ट्रेज़र बॉक्स कैसे खेलूं?',
+        '10 बॉक्स होते हैं। 3 में ख़ज़ाना और 7 में बम छिपा होता है। कॉइन लिखें, फिर सिर्फ़ एक बॉक्स दबाकर खोलें।'),
+      aiQ('How much do I win in Treasure Box?',
+        'Treasure wins 3x coins. Example: 10 coins, treasure comes out, you get 30 coins total. Bomb means you lose the coins.',
+        'ट्रेज़र बॉक्स में जीतने पर कितना मिलता है?',
+        'ख़ज़ाने पर 3x कॉइन मिलते हैं। जैसे 10 कॉइन, ख़ज़ाना निकला तो कुल 30 कॉइन मिलेंगे। बम आया तो कॉइन हार जाएंगे।'),
+      aiQ('Are the treasure boxes fixed?',
+        'No. Treasure and bomb places change every game, they are never fixed.',
+        'क्या ख़ज़ाने वाले बॉक्स तय होते हैं?',
+        'नहीं। ख़ज़ाने और बम की जगह हर गेम में बदल जाती है, कभी तय नहीं होती।')
+    ]),
+    C('tower', 'Tower Building', 'टावर बिल्डिंग', [
+      aiQ('How do I play Tower Building?',
+        'Write your coins and start. A block slides left and right - tap to place it on the tower. The part hanging outside is cut. Place blocks carefully and make the tower tall.',
+        'टावर बिल्डिंग कैसे खेलूं?',
+        'कॉइन लिखें और शुरू करें। ब्लॉक दाएं-बाएं चलता है - दबाकर उसे टावर पर रखें। बाहर निकला हिस्सा कट जाएगा। ध्यान से ब्लॉक रखकर टावर ऊंचा बनाएं।'),
+      aiQ('How much do I win in Tower Building?',
+        '3 floors = 1x, 5 floors = 2x, 10 floors = 3x, 15 floors = 5x, 20 floors = 10x. You can tap Collect any time to take your prize.',
+        'टावर बिल्डिंग में जीतने पर कितना मिलता है?',
+        '3 मंज़िल = 1x, 5 मंज़िल = 2x, 10 मंज़िल = 3x, 15 मंज़िल = 5x, 20 मंज़िल = 10x। कभी भी Collect दबाकर अपना इनाम ले सकते हैं।'),
+      aiQ('What happens if I miss in Tower Building?',
+        'If the block misses the tower completely, the tower falls and your entry coins are lost. Collect your prize before that if you are happy.',
+        'टावर बिल्डिंग में चूक गया तो क्या होगा?',
+        'ब्लॉक पूरी तरह चूक गया तो टावर गिर जाएगा और एंट्री कॉइन चले जाएंगे। खुश हों तो उससे पहले Collect करके इनाम ले लें।')
+    ]),
+    C('plinko', 'Plinko', 'प्लिंको', [
+      aiQ('How do I play Plinko?',
+        'Write your coins and tap DROP BALL. The ball bounces on the pegs and lands in one prize slot at the bottom.',
+        'प्लिंको कैसे खेलूं?',
+        'कॉइन लिखें और DROP BALL दबाएं। गेंद खूंटों से टकराकर नीचे किसी एक इनाम खाने में गिरेगी।'),
+      aiQ('How much do I win in Plinko?',
+        'The slot decides your prize. Edge slots pay up to 10x, middle slots pay less - 0.3x, 0.7x, 1.6x, 3x. The prize table is shown on the game page.',
+        'प्लिंको में जीतने पर कितना मिलता है?',
+        'खाना तय करता है इनाम कितना मिलेगा। किनारे वाले खाने 10x तक देते हैं, बीच वाले कम - 0.3x, 0.7x, 1.6x, 3x। इनाम की तालिका गेम पेज पर दिखती है।'),
+      aiQ('Can I choose where the ball falls in Plinko?',
+        'No, the ball path is random every time. Nobody can control which slot it lands in.',
+        'क्या प्लिंको में गेंद कहां गिरेगी, मैं चुन सकता हूं?',
+        'नहीं, गेंद का रास्ता हर बार अपने आप बनता है। कोई तय नहीं कर सकता कि वह किस खाने में गिरेगी।')
+    ]),
+    C('rps', 'Rock Paper Scissors', 'पत्थर कागज़ कैंची', [
+      aiQ('How do I play Rock Paper Scissors?',
+        'Pick Rock, Paper or Scissors, write your coins and tap PLAY. Rock beats Scissors, Scissors beats Paper, Paper beats Rock.',
+        'पत्थर कागज़ कैंची कैसे खेलूं?',
+        'पत्थर, कागज़ या कैंची चुनें, कॉइन लिखें और PLAY दबाएं। पत्थर कैंची को, कैंची कागज़ को, कागज़ पत्थर को हराता है।'),
+      aiQ('How much do I win in Rock Paper Scissors?',
+        'Win gets 2x coins. If both hands are the same, it is a draw and your coins come back.',
+        'पत्थर कागज़ कैंची में जीतने पर कितना मिलता है?',
+        'जीत पर 2x कॉइन मिलते हैं। दोनों हाथ एक जैसे हों तो बराबर होता है और कॉइन वापस आ जाते हैं।'),
+      aiQ('Who am I playing against?',
+        'You play against the computer hand. It picks randomly every time.',
+        'मैं किसके खिलाफ़ खेल रहा हूं?',
+        'आप कंप्यूटर के हाथ के खिलाफ़ खेलते हैं। वह हर बार अपने आप चुनता है।')
+    ]),
+    C('mines', 'Mines', 'माइंस', [
+      aiQ('How do I play Mines?',
+        'Choose bombs - 3, 5 or 10. Write your coins and start. Tap tiles one by one. Safe tile grows your prize, bomb tile ends the game. Tap Collect any time to take your prize.',
+        'माइंस कैसे खेलूं?',
+        'बम चुनें - 3, 5 या 10। कॉइन लिखें और शुरू करें। एक-एक करके खाने दबाएं। सुरक्षित खाना इनाम बढ़ाता है, बम वाला खाना गेम ख़त्म कर देता है। कभी भी Collect दबाकर इनाम ले सकते हैं।'),
+      aiQ('How much do I win in Mines?',
+        'Your prize multiplier grows with every safe tile. More bombs means bigger multiplier. The full prize table is shown on the Mines page.',
+        'माइंस में जीतने पर कितना मिलता है?',
+        'हर सुरक्षित खाने के साथ इनाम का गुणा बढ़ता जाता है। ज़्यादा बम मतलब ज़्यादा बड़ा गुणा। पूरी इनाम तालिका माइंस पेज पर दिखती है।'),
+      aiQ('What happens if a bomb opens in Mines?',
+        'The game ends and your entry coins are lost. That is why collecting at the right time is important.',
+        'माइंस में बम खुल गया तो क्या होगा?',
+        'गेम ख़त्म हो जाएगा और एंट्री कॉइन चले जाएंगे। इसलिए सही समय पर Collect करना ज़रूरी है।')
+    ]),
+    C('quizduel', 'Quiz Duel', 'क्विज़ डुएल', [
+      aiQ('How do I play Quiz Duel?',
+        'Quiz Duel is an online game with another player. Write your coins and join. When a player is found, both get the same question with 4 options and 10 seconds to answer.',
+        'क्विज़ डुएल कैसे खेलूं?',
+        'क्विज़ डुएल दूसरे खिलाड़ी के साथ ऑनलाइन गेम है। कॉइन लिखें और जुड़ें। खिलाड़ी मिलते ही दोनों को एक ही सवाल, 4 विकल्प और जवाब के लिए 10 सेकंड मिलते हैं।'),
+      aiQ('How much do I win in Quiz Duel?',
+        'Both players put equal coins. The first correct answer wins both stakes - 2x total. If both answer wrong or time ends, both lose their coins.',
+        'क्विज़ डुएल में जीतने पर कितना मिलता है?',
+        'दोनों खिलाड़ी बराबर कॉइन लगाते हैं। पहला सही जवाब दोनों के कॉइन जीतता है - कुल 2x। दोनों ग़लत जवाब दें या समय ख़त्म हो जाए तो दोनों कॉइन हार जाते हैं।'),
+      aiQ('What if no player is found in Quiz Duel?',
+        'No coin is taken while you wait. If no player is active, you will see "No player is active right now" and your coins stay safe.',
+        'क्विज़ डुएल में कोई खिलाड़ी न मिले तो क्या होगा?',
+        'इंतज़ार के समय कोई कॉइन नहीं कटता। कोई खिलाड़ी न हो तो "No player is active right now" दिखेगा और आपके कॉइन सुरक्षित रहेंगे।')
+    ])
+  ];
+}
+function normalizeAiHelp() {
+  if (!db.aiHelp || typeof db.aiHelp !== 'object' || !Array.isArray(db.aiHelp.categories))
+    db.aiHelp = { categories: aiSeedCategories() };
+  for (const c of db.aiHelp.categories) {
+    if (!c.id) c.id = uid('AC');
+    if (typeof c.name !== 'string') c.name = 'Topic';
+    if (typeof c.nameHi !== 'string') c.nameHi = '';
+    if (typeof c.enabled !== 'boolean') c.enabled = true;
+    if (!Array.isArray(c.questions)) c.questions = [];
+    for (const q of c.questions) {
+      if (!q.id) q.id = uid('AQ');
+      for (const k of ['q', 'a', 'qHi', 'aHi', 'photo']) if (typeof q[k] !== 'string') q[k] = '';
+      if (typeof q.enabled !== 'boolean') q.enabled = true;
+    }
+  }
+}
+function aiPublicCategories() {
+  return db.aiHelp.categories.filter(c => c.enabled).map(c => ({
+    id: c.id, name: c.name, nameHi: c.nameHi,
+    questions: c.questions.filter(q => q.enabled && q.q).map(q => ({ id: q.id, q: q.q, qHi: q.qHi }))
+  })).filter(c => c.questions.length);
+}
+/* coin / membership / paise wale shabd - ye sawal AI nahi, admin jawab dega */
+const AI_ADMIN_WORDS = ['coin add', 'add coin', 'coin chahiye', 'coin do', 'coin milega', 'coin kaise mile', 'membership', 'member ship', 'vip', 'vvip', 'legend', 'paisa', 'paise', 'payment', 'pay', 'upi', 'qr code', 'withdraw', 'cash', 'rupee', 'rupaye', 'rupay', 'recharge', 'deposit', 'buy coin', 'coin buy', 'khareed', 'kharid', 'price', 'kitne ka', 'offer', 'bonus kab', 't out', 'tout', 'admin se baat', 'admin ko bulao', 'कॉइन जोड़', 'कॉइन चाहिए', 'मेंबरशिप', 'पैसा', 'पैसे', 'पेमेंट', 'रुपये', 'रुपए', 'खरीद', 'विथड्रॉ'];
+function aiNeedsAdmin(text) {
+  const t = ' ' + String(text || '').toLowerCase() + ' ';
+  return AI_ADMIN_WORDS.some(w => t.includes(w));
+}
+const AI_STOP = new Set(['how', 'do', 'i', 'the', 'a', 'an', 'in', 'is', 'are', 'what', 'much', 'many', 'can', 'to', 'of', 'my', 'me', 'play', 'game', 'kaise', 'khelu', 'kheloon', 'khelte', 'hai', 'hain', 'kya', 'kitna', 'kitne', 'mujhe', 'mera', 'meri', 'batao', 'bataiye', 'please', 'sir', 'bhai']);
+function aiTokens(s) {
+  return String(s || '').toLowerCase().replace(/[^a-z0-9\u0900-\u097F ]+/g, ' ')
+    .split(/\s+/).filter(w => w.length > 1 && !AI_STOP.has(w));
+}
+/* likha hua sawal sabse milte-julte tay sawal se milao */
+function aiMatchQuestion(text) {
+  const words = new Set(aiTokens(text));
+  if (!words.size) return null;
+  let best = null, bestScore = 0;
+  for (const c of db.aiHelp.categories) {
+    if (!c.enabled) continue;
+    const catWords = new Set(aiTokens(c.name + ' ' + c.nameHi));
+    for (const q of c.questions) {
+      if (!q.enabled || !q.q) continue;
+      const qWords = new Set(aiTokens(q.q + ' ' + q.qHi));
+      let score = 0;
+      for (const w of words) { if (qWords.has(w)) score += 2; else if (catWords.has(w)) score += 1; }
+      if (score > bestScore) { bestScore = score; best = { category: c, question: q }; }
+    }
+  }
+  return bestScore >= 2 ? best : null;
+}
+function aiAnswerText(q, lang) {
+  return (lang === 'hi' && q.aHi) ? q.aHi : q.a;
 }
 
 /* ---------- fair game engine ----------
@@ -2696,6 +2906,52 @@ async function api(req, res, url) {
     return sendJson(res, 200, { ok: true });
   }
 
+  /* ---------- AI Help Dost (user) ---------- */
+  if (p === '/api/ai-help') {
+    if (needUser()) return;
+    return sendJson(res, 200, { categories: aiPublicCategories() });
+  }
+  if (p === '/api/ai-help/ask' && req.method === 'POST') {
+    if (needUser()) return;
+    const lang = body.lang === 'hi' ? 'hi' : 'en';
+    let category = null, question = null, askedText = '';
+    if (body.questionId) {
+      category = db.aiHelp.categories.find(c => c.id === body.categoryId && c.enabled) || null;
+      question = category ? category.questions.find(q => q.id === body.questionId && q.enabled) : null;
+      if (!question) return sendJson(res, 404, { error: 'This question is not available now.' });
+      askedText = (lang === 'hi' && question.qHi) ? question.qHi : question.q;
+    } else {
+      askedText = String(body.text || '').trim().slice(0, 1000);
+      if (!askedText) return sendJson(res, 400, { error: 'Write your question first.' });
+      if (!aiNeedsAdmin(askedText)) {
+        const hit = aiMatchQuestion(askedText);
+        if (hit) { category = hit.category; question = hit.question; }
+      }
+    }
+    if (question) {
+      // AI ne jawab diya - admin ko pareshan nahi karna (readByAdmin true)
+      db.messages.push({ id: uid('M'), userId: user.id, from: 'user', text: askedText, at: now(), readByAdmin: true, aiAsked: true });
+      const ans = { id: uid('M'), userId: user.id, from: 'ai', text: aiAnswerText(question, lang), at: now(),
+        aiCategory: category.name, aiQuestion: question.q };
+      if (question.photo) ans.photo = question.photo;
+      db.messages.push(ans);
+      saveDb();
+      return sendJson(res, 200, { ok: true, type: 'ai', answer: ans.text, photo: question.photo || '' });
+    }
+    // coin/membership ya samajh na aaya sawal - admin jawab dega
+    const coinQ = aiNeedsAdmin(askedText);
+    db.messages.push({ id: uid('M'), userId: user.id, from: 'user', text: askedText, at: now(),
+      readByAdmin: false, needsAdmin: true });
+    const reply = coinQ
+      ? (lang === 'hi' ? 'Coin aur membership ke liye admin se baat karni hogi. Aapka sawal admin ke paas bhej diya hai, admin yahin jawab dega.'
+                       : 'For coins and membership, please talk to admin. Your question is sent to admin, admin will reply here.')
+      : (lang === 'hi' ? 'Ye sawal mujhe samajh nahi aaya. Maine admin ke paas bhej diya hai, admin yahin jawab dega. Tab tak upar vishay chun kar game khelna seekh sakte hain.'
+                       : 'I could not understand this question. I have sent it to admin, admin will reply here. Meanwhile, pick a topic above to learn how to play a game.');
+    db.messages.push({ id: uid('M'), userId: user.id, from: 'ai', text: reply, at: now(), aiEscalated: true });
+    saveDb();
+    return sendJson(res, 200, { ok: true, type: coinQ ? 'admin-coin' : 'admin-unknown', answer: reply });
+  }
+
   /* ---------- admin (password only, never linked from user UI) ---------- */
   if (p === '/api/admin/login' && req.method === 'POST') {
     if (!safeEqual(String(body.password || ''), ADMIN_PASSWORD))
@@ -3014,6 +3270,8 @@ async function api(req, res, url) {
         byUser[m.userId] = byUser[m.userId] || { userId: m.userId, last: '', at: 0, unread: 0 };
         if (m.at >= byUser[m.userId].at) { byUser[m.userId].last = m.text || (m.photo ? 'Photo' : (m.photoExpired ? 'Photo expired' : '')); byUser[m.userId].at = m.at; }
         if (m.from === 'user' && !m.readByAdmin) byUser[m.userId].unread++;
+        if (m.from === 'ai' && !m.aiEscalated) byUser[m.userId].aiAnswered = (byUser[m.userId].aiAnswered || 0) + 1;
+        if (m.needsAdmin) byUser[m.userId].waitingAdmin = (byUser[m.userId].waitingAdmin || 0) + 1;
       }
       const threads = Object.values(byUser).sort((a, b) => b.at - a.at).map(t => {
         const u = db.users.find(x => x.id === t.userId);
@@ -3038,6 +3296,92 @@ async function api(req, res, url) {
       const msg = { id: uid('M'), userId: body.userId, from: 'admin', text, at: now() };
       if (photo) msg.photo = photo;
       db.messages.push(msg);
+      for (const m of db.messages) if (m.userId === body.userId && m.needsAdmin) m.needsAdmin = false;
+      saveDb();
+      return sendJson(res, 200, { ok: true });
+    }
+
+    /* ---------- AI Sawal-Jawab (admin, aasaan) ---------- */
+    if (p === '/api/admin/ai-help') {
+      const nameOf = id => { const u = db.users.find(x => x.id === id); return u ? displayName(u) : id; };
+      const waiting = db.messages.filter(m => m.needsAdmin)
+        .sort((a, b) => b.at - a.at).slice(0, 30)
+        .map(m => ({ userId: m.userId, username: nameOf(m.userId), text: m.text, at: m.at }));
+      const recentAi = db.messages.filter(m => m.from === 'ai' && !m.aiEscalated)
+        .sort((a, b) => b.at - a.at).slice(0, 20)
+        .map(m => ({ userId: m.userId, username: nameOf(m.userId), category: m.aiCategory || '', question: m.aiQuestion || '', at: m.at }));
+      return sendJson(res, 200, { categories: db.aiHelp.categories, waiting, recentAi,
+        aiAnsweredTotal: db.messages.filter(m => m.from === 'ai' && !m.aiEscalated).length,
+        waitingTotal: db.messages.filter(m => m.needsAdmin).length });
+    }
+    if (p === '/api/admin/ai-help/category' && req.method === 'POST') {
+      const name = String(body.name || '').trim().slice(0, 60);
+      const nameHi = String(body.nameHi || '').trim().slice(0, 60);
+      if (!name) return sendJson(res, 400, { error: 'Pehle vishay ka naam likho.' });
+      let c = body.id ? db.aiHelp.categories.find(x => x.id === body.id) : null;
+      if (body.id && !c) return sendJson(res, 404, { error: 'Vishay nahi mila.' });
+      if (c) { c.name = name; c.nameHi = nameHi; logAdmin('AI_CATEGORY_EDIT', name); }
+      else {
+        c = { id: uid('AC'), builtin: '', name, nameHi, enabled: true, questions: [] };
+        db.aiHelp.categories.push(c);
+        logAdmin('AI_CATEGORY_ADD', name);
+      }
+      saveDb();
+      return sendJson(res, 200, { ok: true, category: c });
+    }
+    if (p === '/api/admin/ai-help/category-toggle' && req.method === 'POST') {
+      const c = db.aiHelp.categories.find(x => x.id === body.id);
+      if (!c) return sendJson(res, 404, { error: 'Vishay nahi mila.' });
+      c.enabled = !!body.enabled;
+      logAdmin(c.enabled ? 'AI_CATEGORY_ON' : 'AI_CATEGORY_OFF', c.name);
+      saveDb();
+      return sendJson(res, 200, { ok: true });
+    }
+    if (p === '/api/admin/ai-help/category-delete' && req.method === 'POST') {
+      const c = db.aiHelp.categories.find(x => x.id === body.id);
+      if (!c) return sendJson(res, 404, { error: 'Vishay nahi mila.' });
+      db.aiHelp.categories = db.aiHelp.categories.filter(x => x.id !== c.id);
+      logAdmin('AI_CATEGORY_DELETE', c.name + ' (' + c.questions.length + ' sawal)');
+      saveDb();
+      return sendJson(res, 200, { ok: true });
+    }
+    if (p === '/api/admin/ai-help/question' && req.method === 'POST') {
+      const c = db.aiHelp.categories.find(x => x.id === body.categoryId);
+      if (!c) return sendJson(res, 404, { error: 'Vishay nahi mila.' });
+      const q = String(body.q || '').trim().slice(0, 300);
+      const a = String(body.a || '').trim().slice(0, 2000);
+      if (!q) return sendJson(res, 400, { error: 'Pehle sawal likho.' });
+      if (!a) return sendJson(res, 400, { error: 'Jawab likho, tabhi user ko jawab jayega.' });
+      let item = body.id ? c.questions.find(x => x.id === body.id) : null;
+      if (body.id && !item) return sendJson(res, 404, { error: 'Sawal nahi mila.' });
+      if (!item) { item = { id: uid('AQ'), photo: '', enabled: true }; c.questions.push(item); }
+      item.q = q; item.a = a;
+      item.qHi = String(body.qHi || '').trim().slice(0, 300);
+      item.aHi = String(body.aHi || '').trim().slice(0, 2000);
+      if (body.photo !== undefined) {
+        const photo = body.photo ? String(body.photo) : '';
+        if (photo) { const err = validatePhoto(photo, AI_PHOTO_MAX); if (err) return sendJson(res, 400, { error: err }); }
+        item.photo = photo;
+      }
+      logAdmin(body.id ? 'AI_QUESTION_EDIT' : 'AI_QUESTION_ADD', c.name + ': ' + q.slice(0, 80));
+      saveDb();
+      return sendJson(res, 200, { ok: true, question: item });
+    }
+    if (p === '/api/admin/ai-help/question-toggle' && req.method === 'POST') {
+      const c = db.aiHelp.categories.find(x => x.id === body.categoryId);
+      const item = c && c.questions.find(x => x.id === body.id);
+      if (!item) return sendJson(res, 404, { error: 'Sawal nahi mila.' });
+      item.enabled = !!body.enabled;
+      logAdmin(item.enabled ? 'AI_QUESTION_ON' : 'AI_QUESTION_OFF', c.name + ': ' + item.q.slice(0, 80));
+      saveDb();
+      return sendJson(res, 200, { ok: true });
+    }
+    if (p === '/api/admin/ai-help/question-delete' && req.method === 'POST') {
+      const c = db.aiHelp.categories.find(x => x.id === body.categoryId);
+      const item = c && c.questions.find(x => x.id === body.id);
+      if (!item) return sendJson(res, 404, { error: 'Sawal nahi mila.' });
+      c.questions = c.questions.filter(x => x.id !== item.id);
+      logAdmin('AI_QUESTION_DELETE', c.name + ': ' + item.q.slice(0, 80));
       saveDb();
       return sendJson(res, 200, { ok: true });
     }

@@ -60,6 +60,21 @@ nav .ic{display:block;font-size:20px;margin-bottom:2px}
 .msg.me{align-self:flex-end;background:var(--maroon);color:#fff;border-bottom-right-radius:4px}
 .msg.them{align-self:flex-start;background:var(--grey);border-bottom-left-radius:4px}
 .msg .chat-photo{display:block;width:180px;max-width:100%;border-radius:12px;cursor:pointer;margin-bottom:4px}
+.ai-tag{font-size:11px;font-weight:800;letter-spacing:.4px;opacity:.75;margin-bottom:3px}
+.ai-panel{background:var(--grey);border-radius:16px;padding:12px;margin-bottom:10px}
+html.dark .ai-panel{background:#3a2430}
+.ai-panel p{font-size:13px;line-height:1.45;margin-bottom:10px}
+.ai-cats{display:flex;flex-wrap:wrap;gap:8px}
+.ai-cat-btn{border:1.5px solid var(--maroon);background:#fff;color:var(--maroon);border-radius:20px;
+  padding:9px 14px;font-size:14px;font-weight:700;cursor:pointer}
+html.dark .ai-cat-btn{background:#241218;color:#f3e9ec;border-color:#8B5267}
+.ai-cat-btn:active{transform:scale(.97)}
+.ai-q-btn{display:block;width:100%;text-align:left;border:1.5px solid var(--maroon);background:#fff;
+  color:var(--maroon);border-radius:14px;padding:11px 14px;font-size:14px;font-weight:600;cursor:pointer;margin-bottom:8px}
+html.dark .ai-q-btn{background:#241218;color:#f3e9ec;border-color:#8B5267}
+.ai-q-btn:active{transform:scale(.99)}
+.ai-back-btn{border:0;background:var(--maroon);color:#fff;border-radius:20px;padding:8px 16px;
+  font-size:13px;font-weight:800;cursor:pointer;margin-bottom:10px}
 .photo-expired{font-style:italic;opacity:.75;font-size:13px}
 .toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:var(--maroon);color:#fff;padding:12px 20px;border-radius:30px;font-size:14px;font-weight:600;z-index:50;display:none;max-width:92%;text-align:center}
 .win-pop{text-align:center;padding:10px 0}
@@ -2126,13 +2141,19 @@ body.legend #helpBall{background:radial-gradient(circle at 32% 28%,#fff3b0,#d4a0
 <!-- CHAT SHEET -->
 <div class="modal" id="chatModal"><div class="sheet">
   <button class="sheet-x" id="chatCloseBtn" aria-label="Close chat">&#10005;</button>
-  <h2>Support Chat</h2>
+  <h2>&#129302; AI Dost</h2>
   <div class="admin-note hidden" id="adminNoteChat"></div>
+  <div class="ai-panel" id="aiPanel">
+    <p>Pick a topic, then pick your question. AI Dost will answer at once.<br>
+    <span class="muted">For coins and membership, admin will reply here.</span></p>
+    <div class="ai-cats" id="aiCats"></div>
+    <div id="aiQuestions" class="hidden"></div>
+  </div>
   <div class="chat" id="chatBox"></div>
   <div class="row" style="margin-top:10px">
     <button class="ghost" id="chatPhotoBtn" style="flex:0 0 76px">Photo</button>
     <input type="file" id="chatPhoto" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden">
-    <input id="chatText" placeholder="Write a message..." style="margin:0">
+    <input id="chatText" placeholder="Write your question..." style="margin:0">
     <button class="btn" id="chatSend" style="flex:0 0 84px">Send</button>
   </div>
   <p class="muted center" style="margin-top:8px">Photos are deleted automatically after 2 days.</p>
@@ -2559,10 +2580,13 @@ function renderAvatar(el, photo, name){
     : escHtml(String(name || 'T').trim().charAt(0).toUpperCase() || 'T');
 }
 function chatMsgHtml(m, mine){
+  const isAi = m.from === 'ai';
   let h = '<div class="msg-row ' + (mine ? 'me' : 'them') + '">' +
     (mine ? avatarHtml(me && me.photo, me && me.username, 'sm')
+          : isAi ? '<span class="avatar sm">&#129302;</span>'
           : '<span class="avatar sm"><img class="admin-logo" src="' + TCOIN_LOGO + '" alt="Admin"></span>') +
-    '<div class="msg ' + (mine ? 'me' : 'them') + '">';
+    '<div class="msg ' + (mine ? 'me' : 'them') + '">' +
+    (isAi ? '<div class="ai-tag">&#129302; AI Dost</div>' : '');
   if(m.photo) h += '<img class="chat-photo" src="' + m.photo + '" alt="Photo" onclick="showPhotoFull(this.src)">';
   else if(m.photoExpired) h += '<div class="photo-expired">Photo expired</div>';
   if(m.text) h += '<div>' + m.text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</div>';
@@ -3207,22 +3231,65 @@ async function openChat(prefill){
   loadAnnouncement();
   $('chatModal').classList.add('open');
   if(prefill) $('chatText').value = prefill;
+  loadAiHelp();
   loadChat();
+}
+/* AI Dost: pehle vishay, fir uske andar ke sawal */
+let aiCats = [];
+function aiLang(){ return (typeof appLang !== 'undefined' && appLang === 'hi') ? 'hi' : 'en'; }
+async function loadAiHelp(){
+  try {
+    const d = await api('/api/ai-help');
+    aiCats = d.categories || [];
+    renderAiCats();
+  } catch(e){}
+}
+function renderAiCats(){
+  const hi = aiLang() === 'hi';
+  $('aiQuestions').classList.add('hidden');
+  $('aiQuestions').innerHTML = '';
+  $('aiCats').classList.remove('hidden');
+  $('aiCats').innerHTML = aiCats.map(c =>
+    '<button class="ai-cat-btn" onclick="aiPickCat(\'' + c.id + '\')">' +
+    escHtml(hi && c.nameHi ? c.nameHi : c.name) + '</button>').join('');
+}
+function aiPickCat(catId){
+  const c = aiCats.find(x => x.id === catId);
+  if(!c) return;
+  const hi = aiLang() === 'hi';
+  $('aiCats').classList.add('hidden');
+  const box = $('aiQuestions');
+  box.classList.remove('hidden');
+  box.innerHTML = '<button class="ai-back-btn" onclick="renderAiCats()">&larr; ' +
+    (hi ? 'विषयों पर वापस' : 'Back to Topics') + '</button>' +
+    '<p><strong>' + escHtml(hi && c.nameHi ? c.nameHi : c.name) + '</strong></p>' +
+    c.questions.map(q =>
+      '<button class="ai-q-btn" onclick="aiAskQuestion(\'' + c.id + '\',\'' + q.id + '\')">' +
+      escHtml(hi && q.qHi ? q.qHi : q.q) + '</button>').join('');
+}
+async function aiAskQuestion(catId, qId){
+  try {
+    await post('/api/ai-help/ask', {categoryId: catId, questionId: qId, lang: aiLang()});
+    loadChat();
+  } catch(e){ toast(e.message); }
 }
 async function loadChat(){
   try {
     const d = await api('/api/chat');
     $('chatBox').innerHTML = d.messages.length ? d.messages.map(m =>
       chatMsgHtml(m, m.from==='user')).join('')
-      : '<p class="muted center">No messages yet. Say hello to admin.</p>';
+      : '<p class="muted center">No messages yet. Pick a topic above or write your question.</p>';
     $('chatBox').scrollTop = $('chatBox').scrollHeight;
   } catch(e){}
 }
 $('chatSend').onclick = async () => {
   const text = $('chatText').value.trim(); if(!text) return;
-  try { await post('/api/chat', {text}); $('chatText').value=''; loadChat(); }
-  catch(e){ toast(e.message); }
+  try {
+    await post('/api/ai-help/ask', {text, lang: aiLang()});
+    $('chatText').value=''; loadChat();
+  } catch(e){ toast(e.message); }
 };
+$('chatText').addEventListener('keydown', e => { if(e.key === 'Enter') $('chatSend').click(); });
 $('chatPhotoBtn').onclick = () => $('chatPhoto').click();
 $('chatPhoto').addEventListener('change', async () => {
   const f = $('chatPhoto').files[0]; $('chatPhoto').value = '';
@@ -3999,6 +4066,10 @@ const I18N_HI = {
 'Close':'बंद करें','Cancel':'रद्द करें','Notifications':'नोटिफ़िकेशन','Mark All Read':'सभी पढ़े हुए करें',
 'No notifications yet.':'अभी कोई नोटिफ़िकेशन नहीं।','Photos are deleted automatically after 2 days.':'फोटो 2 दिन बाद अपने आप हट जाती हैं।',
 'No messages yet. Say hello to admin.':'अभी कोई मैसेज नहीं। एडमिन को हेलो कहें।',
+'Pick a topic, then pick your question. AI Dost will answer at once.':'पहले विषय चुनें, फिर अपना सवाल चुनें। AI दोस्त तुरंत जवाब देगा।',
+'For coins and membership, admin will reply here.':'कॉइन और मेंबरशिप के लिए एडमिन यहीं जवाब देगा।',
+'No messages yet. Pick a topic above or write your question.':'अभी कोई मैसेज नहीं। ऊपर विषय चुनें या अपना सवाल लिखें।',
+'Write your question...':'अपना सवाल लिखें...',
 'Add T Coins':'T Coins जोड़ें','Send Request & Chat with Admin':'रिक्वेस्ट भेजें और एडमिन से चैट करें',
 'Play Next Round':'अगला राउंड खेलें','Your Game Detail':'आपके गेम की जानकारी','You Chose':'आपने चुना',
 'Coins Placed':'लगाए कॉइन','If You Win':'जीतने पर मिलेगा','Choose your pick to play':'खेलने के लिए अपना चुनाव करें',
@@ -4113,6 +4184,7 @@ function applyLang(l){
   $('langEnBtn').classList.toggle('on', appLang === 'en');
   $('langHiBtn').classList.toggle('on', appLang === 'hi');
   translateTree(document.body);
+  if($('chatModal').classList.contains('open')) loadAiHelp();
 }
 $('langEnBtn').onclick = () => applyLang('en');
 $('langHiBtn').onclick = () => applyLang('hi');

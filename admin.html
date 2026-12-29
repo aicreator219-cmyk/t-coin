@@ -70,6 +70,16 @@ canvas{width:100%;height:auto;display:block}
 .chat-wallet-line{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:linear-gradient(120deg,#521C32,#8B5267);color:#fff;border-radius:12px;padding:9px 12px;margin:0 0 12px;font-size:13px;font-weight:700}
 .chat-wallet-line span{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);border-radius:20px;padding:4px 10px;white-space:nowrap}
 .chat-wallet-line .cwl-total{background:#f6d365;color:#000;border-color:#fff0b3}
+.ai-big-btn{width:100%;padding:16px;font-size:17px;border-radius:14px;margin:8px 0}
+.ai-step{background:var(--sand);border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.6;margin-bottom:12px}
+.ai-cat-row,.ai-q-row{border:1.5px solid var(--grey);border-radius:14px;padding:14px;margin-bottom:10px}
+.ai-cat-row .ai-name,.ai-q-row .ai-name{font-size:16px;font-weight:800;color:var(--maroon)}
+.ai-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.ai-btns button{flex:1;min-width:120px;padding:12px 10px;font-size:14px}
+.ai-label{font-size:14px;font-weight:800;color:var(--maroon);margin:12px 0 6px}
+.ai-ans{font-size:14px;line-height:1.5;margin-top:6px;white-space:pre-wrap}
+.ai-thumb{width:110px;height:110px;object-fit:cover;border-radius:12px;margin-top:8px;cursor:pointer}
+.ai-off{opacity:.55}
 </style>
 </head>
 <body>
@@ -98,6 +108,7 @@ canvas{width:100%;height:auto;display:block}
     <button data-tab="refer">Refer</button>
     <button data-tab="broadcast">Broadcast</button>
     <button data-tab="chat">Support<span class="badge hidden" id="chatBadge"></span></button>
+    <button data-tab="aihelp">&#129302; AI Sawal-Jawab<span class="badge hidden" id="aiWaitBadge"></span></button>
     <button data-tab="game">Game</button>
     <button data-tab="more">More</button>
   </div>
@@ -262,6 +273,57 @@ canvas{width:100%;height:auto;display:block}
     </div>
   </section>
 
+  <section id="tab-aihelp" class="hidden">
+    <div class="card">
+      <h2>&#129302; AI Sawal-Jawab</h2>
+      <div class="ai-step">
+        <b>Kaise kaam karta hai:</b><br>
+        1. Pehle <b>Vishay</b> banao (jaise: Mines, Coin Flip).<br>
+        2. Vishay ke andar <b>Sawal aur Jawab</b> jodo. Jawab me photo bhi laga sakte ho.<br>
+        3. User Help chat me vishay chune ga, sawal dabaye ga, aur tumhara jawab (photo ke saath) uske paas chala jayega.<br>
+        Coin aur membership ka sawal AI nahi batayega - wo seedha tumhare paas Support chat me aayega.
+      </div>
+      <div class="stats">
+        <div class="stat"><b id="aiAnsweredTotal">0</b><span>AI ne jawab diye</span></div>
+        <div class="stat"><b id="aiWaitingTotal">0</b><span>Admin ko jawab dena hai</span></div>
+      </div>
+      <h3>&#128308; Admin ko jawab dena hai (ye sawal tumhare paas aaye hain)</h3>
+      <div class="list" id="aiWaitingList"></div>
+      <h3>&#129302; AI ne abhi-abhi ye jawab diye</h3>
+      <div class="list" id="aiRecentList"></div>
+    </div>
+
+    <div class="card">
+      <h2>Step 1: Vishay</h2>
+      <p class="muted" style="margin-bottom:10px">Neeche saare vishay hain. Kisi vishay par "Sawal Dekho / Jodo" dabao, uske andar ke sawal khul jayenge.</p>
+      <div id="aiCatList"></div>
+      <div class="ai-label" id="aiCatFormTitle">Naya vishay banana hai? Naam likho:</div>
+      <input id="aiCatName" maxlength="60" placeholder="Vishay ka naam - jaise: Mines">
+      <input id="aiCatNameHi" maxlength="60" placeholder="Hindi me naam (chaaho to) - jaise: माइंस">
+      <button class="ai-big-btn" id="aiCatSave">&#10133; Naya Vishay Banao</button>
+      <button class="ghost ai-big-btn hidden" id="aiCatCancel">Naam badalna band karo</button>
+    </div>
+
+    <div class="card hidden" id="aiQCard">
+      <h2 id="aiQTitle">Step 2: Sawal-Jawab</h2>
+      <p class="muted" style="margin-bottom:10px">Ye sawal user ko is vishay ke andar dikhenge. Sawal dabate hi neeche wala jawab user ke paas jayega.</p>
+      <div id="aiQList"></div>
+      <div class="ai-label" id="aiQFormTitle">Naya sawal jodna hai? Pehle sawal likho:</div>
+      <input id="aiQText" maxlength="300" placeholder="Sawal likho - jaise: Mines kaise khelte hain?">
+      <div class="ai-label">Ab is sawal ka jawab likho:</div>
+      <textarea id="aiAText" maxlength="2000" placeholder="Jawab likho - yehi jawab user ke paas jayega"></textarea>
+      <div class="ai-label">Hindi me sawal-jawab (chaaho to, Hindi wale user ko ye dikhega):</div>
+      <input id="aiQTextHi" maxlength="300" placeholder="Hindi me sawal (chaaho to)">
+      <textarea id="aiATextHi" maxlength="2000" placeholder="Hindi me jawab (chaaho to)"></textarea>
+      <div class="ai-label">Jawab ke saath photo lagani hai? (chaaho to)</div>
+      <input type="file" id="aiQPhoto" accept="image/png,image/jpeg,image/webp,image/gif">
+      <div><img id="aiQPhotoPreview" class="ai-thumb hidden" alt=""></div>
+      <button class="ghost hidden" id="aiQPhotoRemove" style="margin-top:8px">Photo Hatao</button>
+      <button class="ai-big-btn green" id="aiQSave">&#9989; Sawal-Jawab Save Karo</button>
+      <button class="ghost ai-big-btn hidden" id="aiQCancel">Badalna band karo, naya sawal likho</button>
+    </div>
+  </section>
+
   <section id="tab-game" class="hidden">
     <div class="card"><h2>Games On / Off</h2>
       <p class="muted" style="margin-bottom:12px">Turn any game ON or OFF separately. You can keep only one game running and switch the others off. A switched-off game shows "Server Down — Play Next Game" to users and takes no bets. Results stay fair and cannot be changed or previewed.</p>
@@ -322,12 +384,12 @@ $('logoutBtn').onclick = async () => { await post('/api/admin/logout'); location
 
 function showPanel(){
   $('loginView').classList.add('hidden'); $('panelView').classList.remove('hidden');
-  loadStats(); loadUsers(); loadRequests(); loadMemberships(); loadRefer(); loadBroadcasts(); loadThreads(); loadAnnouncement(); loadInstagram(); loadGame(); loadMore();
+  loadStats(); loadUsers(); loadRequests(); loadMemberships(); loadRefer(); loadBroadcasts(); loadThreads(); loadAnnouncement(); loadInstagram(); loadGame(); loadMore(); loadAiHelpAdmin();
 }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on'));
   b.classList.add('on');
-  ['dash','users','requests','membership','refer','broadcast','chat','game','more'].forEach(t =>
+  ['dash','users','requests','membership','refer','broadcast','chat','aihelp','game','more'].forEach(t =>
     $('tab-'+t).classList.toggle('hidden', t !== b.dataset.tab));
   if(b.dataset.tab==='dash'){ loadStats(); }
   if(b.dataset.tab==='users') loadUsers();
@@ -336,6 +398,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   if(b.dataset.tab==='refer') loadRefer();
   if(b.dataset.tab==='broadcast') loadBroadcasts();
   if(b.dataset.tab==='chat') loadThreads();
+  if(b.dataset.tab==='aihelp') loadAiHelpAdmin();
   if(b.dataset.tab==='game') loadGame();
   if(b.dataset.tab==='more') loadMore();
 });
@@ -383,9 +446,14 @@ function showPhotoFull(src){
   ov.querySelector('img').src = src;
 }
 function chatMsgHtml(m, mine){
+  const isAi = m.from === 'ai';
   let h = '<div style="display:flex;gap:8px;align-items:flex-end;' + (mine ? 'flex-direction:row-reverse' : '') + '">' +
-    (mine ? '<span class="avatar sm"><img class="admin-logo" src="' + TCOIN_LOGO + '" alt="Admin"></span>' : avatarHtml(chatUserPhoto, chatUsername, 'sm')) +
-    '<div class="msg ' + (mine ? 'me' : 'them') + '">';
+    (mine ? '<span class="avatar sm"><img class="admin-logo" src="' + TCOIN_LOGO + '" alt="Admin"></span>'
+          : isAi ? '<span class="avatar sm">&#129302;</span>'
+          : avatarHtml(chatUserPhoto, chatUsername, 'sm')) +
+    '<div class="msg ' + (mine ? 'me' : 'them') + '">' +
+    (isAi ? '<div style="font-size:11px;font-weight:800;opacity:.75;margin-bottom:3px">&#129302; AI Dost ne jawab diya</div>' : '') +
+    (m.needsAdmin ? '<div style="font-size:11px;font-weight:800;color:var(--red);margin-bottom:3px">&#128308; Admin ko jawab dena hai</div>' : '');
   if(m.photo) h += '<img class="chat-photo" src="' + m.photo + '" alt="Photo" onclick="showPhotoFull(this.src)">';
   else if(m.photoExpired) h += '<div class="photo-expired">Photo expired</div>';
   if(m.text) h += '<div>' + m.text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</div>';
@@ -796,6 +864,8 @@ async function loadThreads(){
     $('threadList').innerHTML = d.threads.length ? d.threads.map(t =>
       '<div><span class="user-row">'+avatarHtml(t.photo,t.username,'sm')+'<span><strong>'+esc(t.username)+'</strong> ('+t.userId+')'+
       (t.unread?' <span class="badge">'+t.unread+' new</span>':'')+
+      (t.waitingAdmin?' <span class="badge">Admin jawab do: '+t.waitingAdmin+'</span>':'')+
+      (t.aiAnswered?' <span class="pill ok">&#129302; AI ne jawab diye: '+t.aiAnswered+'</span>':'')+
       '<br><span class="muted">'+esc(t.last.slice(0,70))+' &middot; '+when(t.at)+' &middot; Simple '+(t.simpleBalance||0)+' | T Out Coin '+(t.toutBalance||0)+' | Total '+(t.balance||0)+'</span></span></span>'+
       '<button class="small" onclick="openChat(\''+t.userId+'\',\''+esc(t.username)+'\')">Open Chat</button></div>').join('')
       : '<div><span class="muted">No conversations yet.</span></div>';
@@ -836,6 +906,199 @@ $('chatPhoto').addEventListener('change', async () => {
     $('chatText').value = ''; loadChat(); loadThreads();
   } catch(e){ toast(e.message); }
 });
+
+
+/* ===== AI Sawal-Jawab (aasaan admin) ===== */
+let aiData = {categories: []}, aiOpenCatId = null, aiEditCatId = null, aiEditQId = null;
+let aiPhotoData = '', aiPhotoTouched = false;
+async function loadAiHelpAdmin(){
+  try {
+    aiData = await api('/api/admin/ai-help');
+    $('aiAnsweredTotal').textContent = aiData.aiAnsweredTotal || 0;
+    $('aiWaitingTotal').textContent = aiData.waitingTotal || 0;
+    const wb = $('aiWaitBadge');
+    wb.textContent = aiData.waitingTotal || '';
+    wb.classList.toggle('hidden', !aiData.waitingTotal);
+    $('aiWaitingList').innerHTML = (aiData.waiting || []).length ? aiData.waiting.map(w =>
+      '<div><span><strong>' + esc(w.username || '') + '</strong> (' + w.userId + ')<br>' +
+      '<span class="muted">' + esc(w.text || '') + ' &middot; ' + when(w.at) + '</span></span>' +
+      '<button class="small" onclick="aiOpenUserChat(\'' + w.userId + '\',\'' + esc(w.username || '') + '\')">Jawab Do</button></div>').join('')
+      : '<div><span class="muted">Abhi koi sawal tumhare jawab ke intezaar me nahi hai.</span></div>';
+    $('aiRecentList').innerHTML = (aiData.recentAi || []).length ? aiData.recentAi.map(r =>
+      '<div><span><strong>' + esc(r.username || '') + '</strong> ne poochha: ' + esc(r.question || '') +
+      '<br><span class="muted">Vishay: ' + esc(r.category || '') + ' &middot; ' + when(r.at) + '</span></span>' +
+      '<span class="pill ok">&#129302; AI jawab</span></div>').join('')
+      : '<div><span class="muted">AI ne abhi koi jawab nahi diya.</span></div>';
+    renderAiCatsAdmin();
+    if(aiOpenCatId) renderAiQuestionsAdmin();
+  } catch(e){ toast(e.message); }
+}
+window.aiOpenUserChat = (userId, username) => {
+  document.querySelector('[data-tab=chat]').click();
+  openChat(userId, username);
+};
+function renderAiCatsAdmin(){
+  $('aiCatList').innerHTML = aiData.categories.length ? aiData.categories.map(c =>
+    '<div class="ai-cat-row' + (c.enabled ? '' : ' ai-off') + '">' +
+    '<span class="ai-name">' + esc(c.name) + (c.nameHi ? ' / ' + esc(c.nameHi) : '') + '</span> ' +
+    '<span class="pill ' + (c.enabled ? 'ok' : 'no') + '">' + (c.enabled ? 'CHALU' : 'BAND') + '</span>' +
+    '<div class="muted" style="margin-top:4px">Is vishay me ' + c.questions.length + ' sawal hain</div>' +
+    '<div class="ai-btns">' +
+    '<button onclick="aiOpenCat(\'' + c.id + '\')">&#128221; Sawal Dekho / Jodo</button>' +
+    '<button class="ghost" onclick="aiEditCat(\'' + c.id + '\')">Naam Badlo</button>' +
+    '<button class="ghost" onclick="aiToggleCat(\'' + c.id + '\',' + (c.enabled ? 'false' : 'true') + ')">' + (c.enabled ? 'Band Karo' : 'Chalu Karo') + '</button>' +
+    '<button class="red" onclick="aiDeleteCat(\'' + c.id + '\')">Mitao</button>' +
+    '</div></div>').join('')
+    : '<p class="muted">Abhi koi vishay nahi hai. Neeche naam likh kar pehla vishay banao.</p>';
+}
+window.aiOpenCat = id => {
+  aiOpenCatId = id; aiEditQId = null; aiPhotoData = ''; aiPhotoTouched = false;
+  $('aiQCard').classList.remove('hidden');
+  renderAiQuestionsAdmin();
+  $('aiQCard').scrollIntoView({behavior:'smooth'});
+};
+function aiCurrentCat(){ return aiData.categories.find(c => c.id === aiOpenCatId); }
+function renderAiQuestionsAdmin(){
+  const c = aiCurrentCat();
+  if(!c){ $('aiQCard').classList.add('hidden'); return; }
+  $('aiQTitle').textContent = 'Step 2: "' + c.name + '" ke Sawal-Jawab';
+  $('aiQList').innerHTML = c.questions.length ? c.questions.map(q =>
+    '<div class="ai-q-row' + (q.enabled ? '' : ' ai-off') + '">' +
+    '<span class="ai-name">Sawal: ' + esc(q.q) + '</span> ' +
+    '<span class="pill ' + (q.enabled ? 'ok' : 'no') + '">' + (q.enabled ? 'CHALU' : 'BAND') + '</span>' +
+    '<div class="ai-ans"><b>Jawab:</b> ' + esc(q.a) + '</div>' +
+    (q.photo ? '<img class="ai-thumb" src="' + q.photo + '" alt="" onclick="showPhotoFull(this.src)">' : '') +
+    '<div class="ai-btns">' +
+    '<button class="ghost" onclick="aiEditQ(\'' + q.id + '\')">Badlo</button>' +
+    '<button class="ghost" onclick="aiToggleQ(\'' + q.id + '\',' + (q.enabled ? 'false' : 'true') + ')">' + (q.enabled ? 'Band Karo' : 'Chalu Karo') + '</button>' +
+    '<button class="red" onclick="aiDeleteQ(\'' + q.id + '\')">Mitao</button>' +
+    '</div></div>').join('')
+    : '<p class="muted" style="margin-bottom:10px">Is vishay me abhi koi sawal nahi hai. Neeche pehla sawal-jawab jodo.</p>';
+  aiResetQForm();
+}
+function aiResetQForm(){
+  aiEditQId = null; aiPhotoData = ''; aiPhotoTouched = false;
+  $('aiQText').value = ''; $('aiAText').value = '';
+  $('aiQTextHi').value = ''; $('aiATextHi').value = '';
+  $('aiQPhoto').value = '';
+  $('aiQPhotoPreview').classList.add('hidden'); $('aiQPhotoPreview').removeAttribute('src');
+  $('aiQPhotoRemove').classList.add('hidden');
+  $('aiQFormTitle').textContent = 'Naya sawal jodna hai? Pehle sawal likho:';
+  $('aiQSave').innerHTML = '&#9989; Sawal-Jawab Save Karo';
+  $('aiQCancel').classList.add('hidden');
+}
+window.aiEditCat = id => {
+  const c = aiData.categories.find(x => x.id === id); if(!c) return;
+  aiEditCatId = id;
+  $('aiCatName').value = c.name; $('aiCatNameHi').value = c.nameHi || '';
+  $('aiCatFormTitle').textContent = 'Vishay ka naam badal rahe ho. Naya naam likho:';
+  $('aiCatSave').innerHTML = '&#9989; Naya Naam Save Karo';
+  $('aiCatCancel').classList.remove('hidden');
+  $('aiCatName').scrollIntoView({behavior:'smooth'});
+};
+$('aiCatCancel').onclick = () => {
+  aiEditCatId = null; $('aiCatName').value = ''; $('aiCatNameHi').value = '';
+  $('aiCatFormTitle').textContent = 'Naya vishay banana hai? Naam likho:';
+  $('aiCatSave').innerHTML = '&#10133; Naya Vishay Banao';
+  $('aiCatCancel').classList.add('hidden');
+};
+$('aiCatSave').onclick = async () => {
+  const name = $('aiCatName').value.trim();
+  if(!name){ toast('Pehle vishay ka naam likho.'); return; }
+  try {
+    const d = await post('/api/admin/ai-help/category',
+      {id: aiEditCatId || undefined, name, nameHi: $('aiCatNameHi').value.trim()});
+    toast(aiEditCatId ? 'Vishay ka naam badal gaya.' : 'Vishay ban gaya. Ab usme sawal jodo.');
+    const newId = d.category && d.category.id;
+    $('aiCatCancel').click();
+    await loadAiHelpAdmin();
+    if(newId) aiOpenCat(newId);
+  } catch(e){ toast(e.message); }
+};
+window.aiToggleCat = async (id, enabled) => {
+  try {
+    await post('/api/admin/ai-help/category-toggle', {id, enabled});
+    toast(enabled ? 'Vishay chalu ho gaya, user ko dikhega.' : 'Vishay band ho gaya, user ko nahi dikhega.');
+    loadAiHelpAdmin();
+  } catch(e){ toast(e.message); }
+};
+window.aiDeleteCat = async id => {
+  const c = aiData.categories.find(x => x.id === id);
+  if(!confirm('"' + (c ? c.name : '') + '" vishay aur uske saare sawal mita dun?')) return;
+  try {
+    await post('/api/admin/ai-help/category-delete', {id});
+    if(aiOpenCatId === id){ aiOpenCatId = null; $('aiQCard').classList.add('hidden'); }
+    toast('Vishay mita diya.');
+    loadAiHelpAdmin();
+  } catch(e){ toast(e.message); }
+};
+window.aiEditQ = id => {
+  const c = aiCurrentCat(); if(!c) return;
+  const q = c.questions.find(x => x.id === id); if(!q) return;
+  aiEditQId = id; aiPhotoData = q.photo || ''; aiPhotoTouched = false;
+  $('aiQText').value = q.q; $('aiAText').value = q.a;
+  $('aiQTextHi').value = q.qHi || ''; $('aiATextHi').value = q.aHi || '';
+  $('aiQPhoto').value = '';
+  if(q.photo){ $('aiQPhotoPreview').src = q.photo; $('aiQPhotoPreview').classList.remove('hidden');
+    $('aiQPhotoRemove').classList.remove('hidden'); }
+  else { $('aiQPhotoPreview').classList.add('hidden'); $('aiQPhotoRemove').classList.add('hidden'); }
+  $('aiQFormTitle').textContent = 'Sawal-jawab badal rahe ho. Badal kar Save dabao:';
+  $('aiQSave').innerHTML = '&#9989; Badla Hua Save Karo';
+  $('aiQCancel').classList.remove('hidden');
+  $('aiQText').scrollIntoView({behavior:'smooth'});
+};
+$('aiQCancel').onclick = aiResetQForm;
+$('aiQPhoto').addEventListener('change', async () => {
+  const f = $('aiQPhoto').files[0]; if(!f) return;
+  try {
+    aiPhotoData = await compressPhoto(f, 800, 450*1024);
+    aiPhotoTouched = true;
+    $('aiQPhotoPreview').src = aiPhotoData;
+    $('aiQPhotoPreview').classList.remove('hidden');
+    $('aiQPhotoRemove').classList.remove('hidden');
+    toast('Photo lag gayi. Ab Save dabao.');
+  } catch(e){ toast(e.message); $('aiQPhoto').value = ''; }
+});
+$('aiQPhotoRemove').onclick = () => {
+  aiPhotoData = ''; aiPhotoTouched = true; $('aiQPhoto').value = '';
+  $('aiQPhotoPreview').classList.add('hidden'); $('aiQPhotoPreview').removeAttribute('src');
+  $('aiQPhotoRemove').classList.add('hidden');
+  toast('Photo hata di. Save dabane par pakka hategi.');
+};
+$('aiQSave').onclick = async () => {
+  const c = aiCurrentCat();
+  if(!c){ toast('Pehle upar se ek vishay kholo.'); return; }
+  const q = $('aiQText').value.trim(), a = $('aiAText').value.trim();
+  if(!q){ toast('Pehle sawal likho.'); return; }
+  if(!a){ toast('Jawab likho, tabhi user ko jawab jayega.'); return; }
+  const body = {categoryId: c.id, id: aiEditQId || undefined, q, a,
+    qHi: $('aiQTextHi').value.trim(), aHi: $('aiATextHi').value.trim()};
+  if(aiPhotoTouched) body.photo = aiPhotoData;
+  try {
+    await post('/api/admin/ai-help/question', body);
+    toast('Save ho gaya. User ye sawal dabayega to yehi jawab jayega.');
+    aiEditQId = null;
+    await loadAiHelpAdmin();
+  } catch(e){ toast(e.message); }
+};
+window.aiToggleQ = async (id, enabled) => {
+  const c = aiCurrentCat(); if(!c) return;
+  try {
+    await post('/api/admin/ai-help/question-toggle', {categoryId: c.id, id, enabled});
+    toast(enabled ? 'Sawal chalu ho gaya, user ko dikhega.' : 'Sawal band ho gaya, user ko nahi dikhega.');
+    loadAiHelpAdmin();
+  } catch(e){ toast(e.message); }
+};
+window.aiDeleteQ = async id => {
+  const c = aiCurrentCat(); if(!c) return;
+  const q = c.questions.find(x => x.id === id);
+  if(!confirm('Ye sawal mita dun?\n"' + (q ? q.q : '') + '"')) return;
+  try {
+    await post('/api/admin/ai-help/question-delete', {categoryId: c.id, id});
+    toast('Sawal mita diya.');
+    loadAiHelpAdmin();
+  } catch(e){ toast(e.message); }
+};
 
 
 /* ===== broadcast ===== */
