@@ -1375,6 +1375,85 @@ html.dark #iosInstallSheet h2{color:#f3d9a4}
   background:rgba(255,255,255,.16);color:#fff;border:1.5px solid rgba(255,255,255,.45);font-size:15px;
   cursor:pointer;line-height:1;-webkit-tap-highlight-color:transparent}
 @media (prefers-reduced-motion:reduce){#installPopup .ip-card{animation:none}}
+
+/* ===== two wallets + VIP priority + LEGEND 1999 ===== */
+.wallet-total{background:linear-gradient(145deg,#521C32,#8B5267);color:#fff;border-radius:18px;padding:20px;text-align:center;margin-bottom:12px;box-shadow:0 12px 28px rgba(82,28,50,.28),inset 0 1px 0 rgba(255,255,255,.35)}
+.wallet-total .wt-lbl{font-size:12px;letter-spacing:2px;text-transform:uppercase;opacity:.85;font-weight:800}
+.wallet-total .wt-amt{font-size:42px;font-weight:900;line-height:1.15}
+.wallet-split{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.wallet-box{border-radius:18px;padding:16px;text-align:center;border:1.5px solid var(--grey);background:linear-gradient(160deg,#fff,#f7f2ee);box-shadow:0 8px 20px rgba(82,28,50,.08),inset 0 1px 0 #fff}
+.wallet-box.tout{background:linear-gradient(160deg,#fff8dc,#f6d365);border-color:#e3b505}
+.wallet-box .wb-ic{font-size:26px;display:block}
+.wallet-box .wb-lbl{font-size:11px;font-weight:900;letter-spacing:1px;text-transform:uppercase;color:var(--maroon2);margin-top:4px}
+.wallet-box .wb-amt{font-size:28px;font-weight:900;color:var(--maroon)}
+.wallet-box .wb-sub{font-size:11px;color:#8a7a80;margin-top:3px;line-height:1.35}
+.balance-split{font-size:11px;font-weight:700;color:var(--maroon2);margin-top:2px}
+.vip-priority{margin:16px;border-radius:20px;padding:18px;color:#3a2a00;background:linear-gradient(145deg,#fff3b0,#f6d365 45%,#d4a017);border:2px solid #fff0b3;box-shadow:0 14px 32px rgba(184,134,11,.38),inset 0 2px 0 rgba(255,255,255,.95),inset 0 -14px 24px rgba(138,109,0,.22);position:relative;overflow:hidden}
+.vip-priority::before{content:'';position:absolute;top:0;bottom:0;left:0;width:42%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.65),transparent);transform:translateX(-140%) skewX(-18deg);animation:glassSweep 4.5s ease-in-out infinite;pointer-events:none}
+.vip-priority h2{color:#3a2a00;font-size:20px;margin-bottom:6px}
+.vip-priority p{font-size:14px;line-height:1.5;font-weight:600}
+.legend-highlight{margin:16px;border-radius:22px;padding:20px;text-align:center;color:#f6d365;background:radial-gradient(circle at 50% -20%,rgba(246,211,101,.35),transparent 55%),linear-gradient(160deg,#2a2a2a,#000 55%,#171717);border:2px solid #d4a017;box-shadow:0 18px 40px rgba(0,0,0,.5),inset 0 2px 0 rgba(255,255,255,.28),inset 0 -18px 30px rgba(246,211,101,.12);position:relative;overflow:hidden}
+.legend-highlight .lh-crown{font-size:44px;display:block;filter:drop-shadow(0 4px 10px rgba(246,211,101,.55));animation:crownShine 1.4s ease-in-out infinite}
+.legend-highlight .lh-small{font-size:12px;letter-spacing:3px;font-weight:900;color:#fff3b0}
+.legend-highlight .lh-big{font-size:30px;font-weight:900;line-height:1.15;margin:6px 0;text-shadow:0 2px 14px rgba(246,211,101,.45)}
+.legend-highlight p{color:#ffe9a8;font-size:14px;line-height:1.5;font-weight:700}
+.legend-strip{margin:16px 16px 0;border-radius:16px;padding:13px 16px;text-align:center;cursor:pointer;color:#f6d365;font-weight:900;font-size:15px;background:linear-gradient(120deg,#000,#262626 45%,#000);border:1.5px solid #d4a017;box-shadow:0 10px 26px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.3)}
+.legend-strip span{color:#fff3b0}
+.plan-legend{border:2px solid #d4a017!important;color:#f6d365;background:radial-gradient(circle at 85% -10%,rgba(246,211,101,.32),transparent 50%),linear-gradient(160deg,#2b2b2b,#000 58%,#1a1a1a)!important;box-shadow:0 18px 40px rgba(0,0,0,.5),inset 0 2px 0 rgba(255,255,255,.3),inset 0 -18px 30px rgba(246,211,101,.12)!important;position:relative;overflow:hidden}
+.plan-legend h2{color:#f6d365;font-size:24px}
+.plan-legend .muted{color:#ffe9a8}
+.plan-legend .btn{background:linear-gradient(160deg,#fff3b0,#f6d365 48%,#b8860b);color:#000;border:1px solid #fff0b3;box-shadow:0 10px 24px rgba(212,160,23,.45),inset 0 2px 0 #fff}
+.lb-legend{color:#b8860b;font-weight:900;text-shadow:0 1px 0 rgba(246,211,101,.5)}
+/* LEGEND theme: jet black glass, golden text, falling glass shards */
+#legendGlass{display:none;position:fixed;inset:0;pointer-events:none;z-index:3;overflow:hidden}
+body.legend #legendGlass{display:block}
+#legendGlass i{position:absolute;top:-40px;width:14px;height:22px;opacity:.75;
+  background:linear-gradient(145deg,rgba(255,255,255,.95),rgba(255,255,255,.18) 55%,rgba(246,211,101,.5));
+  clip-path:polygon(50% 0,100% 32%,72% 100%,18% 78%,0 30%);
+  filter:drop-shadow(0 0 6px rgba(255,255,255,.75));
+  animation:legendShard 9s linear infinite}
+@keyframes legendShard{0%{transform:translate3d(0,-40px,0) rotate(0deg)}25%{transform:translate3d(18px,28vh,0) rotate(140deg)}50%{transform:translate3d(-14px,55vh,0) rotate(260deg)}75%{transform:translate3d(16px,82vh,0) rotate(390deg)}100%{transform:translate3d(-8px,112vh,0) rotate(520deg)}}
+body.legend{--maroon:#f6d365;--maroon2:#d4a017;--sand:#050505;--white:#111;--grey:#2c2c2c;--ink:#f6d365;
+  background:radial-gradient(circle at 50% -10%,rgba(246,211,101,.16),transparent 45%),linear-gradient(170deg,#1c1c1c,#000 45%,#111) fixed;color:#f6d365}
+body.legend .member-badge{display:inline-block;background:linear-gradient(135deg,#000,#2b2b2b 45%,#000);color:#f6d365;border:1.5px solid #d4a017;font-size:14px;padding:5px 14px;box-shadow:0 0 18px rgba(246,211,101,.45),inset 0 1px 0 rgba(255,255,255,.5)}
+body.legend header{background:linear-gradient(160deg,#262626,#000 60%,#171717);color:#f6d365;border-bottom:1.5px solid #d4a017;box-shadow:0 14px 34px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.35)}
+body.legend .card,body.legend .balance-card,body.legend .sheet,body.legend nav,body.legend .game-wallet,body.legend .broadcast-sheet,
+body.legend .refer-box,body.legend .game-card,body.legend .bonus-window,body.legend .wallet-box{
+  background:linear-gradient(155deg,rgba(255,255,255,.13),rgba(255,255,255,.035) 45%,rgba(246,211,101,.07))!important;
+  border:1px solid rgba(246,211,101,.55)!important;color:#f6d365;
+  box-shadow:0 16px 36px rgba(0,0,0,.62),inset 0 2px 0 rgba(255,255,255,.32),inset 0 -16px 28px rgba(0,0,0,.55),inset 3px 0 10px rgba(255,255,255,.08),inset -3px 0 10px rgba(0,0,0,.5)!important;
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+body.legend h2,body.legend h3,body.legend .timer,body.legend .balance-card .amt,body.legend .game-wallet .gw-amt,
+body.legend .refer-box .rb-num,body.legend .game-card h3,body.legend .wallet-box .wb-amt,body.legend strong{color:#f6d365}
+body.legend .muted,body.legend .balance-card .lbl,body.legend .game-wallet .gw-lbl,body.legend .game-wallet .gw-unit,
+body.legend .wallet-box .wb-lbl,body.legend .wallet-box .wb-sub,body.legend .balance-split{color:#d9b64a}
+body.legend .list div{border-bottom-color:rgba(246,211,101,.22)}
+body.legend input,body.legend select,body.legend textarea{background:rgba(255,255,255,.07);border:1.5px solid rgba(246,211,101,.55);color:#ffe9a8}
+body.legend input::placeholder{color:rgba(246,211,101,.55)}
+body.legend button{border:1px solid rgba(246,211,101,.65);box-shadow:inset 0 2px 0 rgba(255,255,255,.4),inset 0 -8px 16px rgba(0,0,0,.45),0 8px 20px rgba(0,0,0,.5)}
+body.legend .btn{background:linear-gradient(160deg,#fff3b0,#f6d365 48%,#b8860b);color:#000}
+body.legend .ghost,body.legend .chip,body.legend .back-btn,body.legend .pick-row button,body.legend .num-grid button{background:linear-gradient(155deg,rgba(255,255,255,.14),rgba(255,255,255,.04));color:#f6d365}
+body.legend .chip.on,body.legend .pick-row button.on,body.legend .num-grid button.on{background:linear-gradient(160deg,#fff3b0,#d4a017);color:#000}
+body.legend nav{background:rgba(5,5,5,.94)!important}
+body.legend nav button{color:rgba(246,211,101,.55);border:0;box-shadow:none}
+body.legend nav button.on{color:#f6d365}
+body.legend .msg.me{background:linear-gradient(160deg,#f6d365,#b8860b);color:#000}
+body.legend .msg.them{background:rgba(255,255,255,.09);border:1px solid rgba(246,211,101,.4);color:#ffe9a8}
+body.legend .toast{background:linear-gradient(160deg,#262626,#000);color:#f6d365;border:1.5px solid #d4a017}
+body.legend .progress{background:rgba(255,255,255,.12)}body.legend .progress i{background:linear-gradient(90deg,#b8860b,#f6d365)}
+body.legend .theme-bigsmall,body.legend #section-coinflip,body.legend #section-dice,body.legend #section-numberguess,
+body.legend #section-treasure,body.legend #section-tower,body.legend #section-plinko,body.legend #section-rps,
+body.legend #section-mines,body.legend #section-quizduel{
+  background:radial-gradient(circle at 50% -10%,rgba(246,211,101,.18),transparent 50%),linear-gradient(170deg,#1e1e1e,#000 65%)!important;
+  border:1.5px solid rgba(246,211,101,.65)!important}
+body.legend .how-box,body.legend .detail-box,body.legend .pick-detail,body.legend .pay-table div{
+  background:linear-gradient(155deg,rgba(255,255,255,.12),rgba(255,255,255,.03))!important;border:1px solid rgba(246,211,101,.45)!important;color:#ffe9a8!important}
+body.legend .how-title,body.legend .db-num,body.legend .pd-title,body.legend .pay-table b{color:#f6d365!important}
+body.legend .chosen-box{background:linear-gradient(135deg,#262626,#000);border:1.5px solid #d4a017;color:#f6d365}
+body.legend .wallet-total{background:linear-gradient(155deg,#262626,#000 60%,#171717);border:1.5px solid #d4a017;color:#f6d365}
+body.legend #helpBall{background:radial-gradient(circle at 32% 28%,#fff3b0,#d4a017 55%,#6b4e00);color:#000;border:1.5px solid #f6d365}
+@media (prefers-reduced-motion:reduce){#legendGlass i,.vip-priority::before,.legend-highlight .lh-crown{animation:none}}
+
 </style>
 </head>
 <body>
@@ -1398,6 +1477,7 @@ html.dark #iosInstallSheet h2{color:#f3d9a4}
 </div>
 <div id="confettiBox"></div>
 <div id="resultPopup"></div>
+<div id="legendGlass" aria-hidden="true"></div>
 <div id="splash"><img class="logo-img" alt="T COIN"><div class="splash-sub">Fair Game Play</div></div>
 
 <!-- AUTH -->
@@ -1443,7 +1523,7 @@ html.dark #iosInstallSheet h2{color:#f3d9a4}
     </div>
   </header>
   <div class="balance-card">
-    <div><div class="lbl">T Coin Balance</div><div class="amt" id="balance">0</div></div>
+    <div><div class="lbl">Total Balance</div><div class="amt" id="balance">0</div><div class="balance-split" id="balanceSplit">Simple 0 &middot; T Out Coin 0</div></div>
     <div style="text-align:right"><div class="lbl">Win Streak</div><div class="amt" id="streak" style="font-size:22px">0</div></div>
   </div>
   <div class="top-back-bar hidden" id="topBackBar">
@@ -1452,6 +1532,7 @@ html.dark #iosInstallSheet h2{color:#f3d9a4}
 
   <!-- HOME / GAME -->
   <main id="page-home">
+    <div class="legend-strip" onclick="showMainPage('membership')">&#9819; LEGEND 1999 &mdash; <span>30 DAYS = 10,000 COIN EK SAATH!</span></div>
     <div class="game-wallet" data-wallet="bigsmall"><div><div class="gw-lbl">&#128179; My Wallet</div><div><span class="gw-amt wallet-amt">0</span> <span class="gw-unit">T Coins</span></div></div><span class="wallet-delta"></span></div>
     <div class="card theme-bigsmall">
       <div class="game-hero hero-bigsmall"><div class="gh-ic">&#9650;&#9660;</div><div class="gh-txt"><div class="gh-name">BIG &amp; SMALL</div><div class="gh-sub">New round every 1 minute. Pick a side before the timer ends.</div></div><div class="pay-badge">Win 2x</div></div><div class="how-box"><div class="how-title">How to Play</div><div class="how-steps"><div class="how-step"><b>1</b>Choose coins</div><div class="how-step"><b>2</b>Tap BIG or SMALL</div><div class="how-step"><b>3</b>Result in 1 minute</div></div></div><div class="detail-row"><div class="detail-box"><div class="db-num">2x</div><div class="db-lbl">Win Pays</div></div><div class="detail-box"><div class="db-num">50/50</div><div class="db-lbl">Chance</div></div><div class="detail-box"><div class="db-num">1 Coin</div><div class="db-lbl">Minimum</div></div></div>
@@ -1819,10 +1900,26 @@ html.dark #iosInstallSheet h2{color:#f3d9a4}
   <!-- MEMBERSHIP -->
   <main id="page-membership" class="hidden">
     <div class="page-head"><button class="back-btn" onclick="goBack()">&larr; Back</button><h2>Membership</h2></div>
+    <div class="vip-priority">
+      <h2>&#9819; VIP Priority Support</h2>
+      <p>Membership members get an admin reply within <strong>10 minutes</strong>. Other users may have to wait a little longer. Membership members are our VIP customers &mdash; instant reply, always.</p>
+    </div>
+    <div class="legend-highlight">
+      <span class="lh-crown">&#9819;</span>
+      <div class="lh-small">THE ULTIMATE MEMBERSHIP</div>
+      <div class="lh-big">30 DAYS = 10,000 COIN EK SAATH!</div>
+      <p>LEGEND 1999 &mdash; 50 T Coins daily for 30 days, then a legendary 10,000 T Coins bonus in one go. Jet Black glass theme, golden shine everywhere.</p>
+    </div>
     <div class="card" id="memberStatusCard">
       <h2>My Membership</h2>
       <div class="list" id="memberStatus"></div>
       <button class="btn hidden" id="claimMember" style="margin-top:12px">Claim Today's T Coins</button>
+    </div>
+    <div class="card plan-legend">
+      <h2>&#9819; LEGEND 1999</h2>
+      <p class="muted">Jet Black glass theme with golden shine, biggest crown, black-and-golden name on the leaderboard. The whole app turns legendary black and gold.</p>
+      <p style="margin:10px 0"><strong>50 T Coins daily</strong> for 30 days &middot; after 30 days, <strong>10,000 T Coins EK SAATH</strong> in your T Out Coin Wallet.</p>
+      <button class="btn" data-member-request="LEGEND 1999">Request LEGEND 1999</button>
     </div>
     <div class="card plan-gold">
       <h2>&#9819; VIP 299</h2>
@@ -1937,6 +2034,12 @@ html.dark #iosInstallSheet h2{color:#f3d9a4}
     <div class="page-head"><button class="back-btn" onclick="goBack()">&larr; Back</button><h2>Wallet</h2></div>
     <div class="card">
       <h2>Wallet</h2>
+      <div class="wallet-total"><div class="wt-lbl">Total Balance</div><div class="wt-amt"><span id="walletTotal">0</span> T Coins</div></div>
+      <div class="wallet-split">
+        <div class="wallet-box"><span class="wb-ic">&#128179;</span><div class="wb-lbl">Simple Wallet</div><div class="wb-amt" id="walletSimple">0</div><div class="wb-sub">Admin add, gift, refer, bonus &amp; scratch coins</div></div>
+        <div class="wallet-box tout"><span class="wb-ic">&#9819;</span><div class="wb-lbl">T Out Coin Wallet</div><div class="wb-amt" id="walletTout">0</div><div class="wb-sub">Game winnings &amp; membership coins</div></div>
+      </div>
+      <p class="muted center" style="margin-bottom:12px">Playing a game uses Simple Wallet first, then T Out Coin Wallet.</p>
       <div class="admin-note hidden" id="adminNote"></div>
       <div class="row">
         <button class="btn" id="addCoinBtn">Add Coin</button>
@@ -2144,6 +2247,12 @@ function setWallet(balance){
   lastBalance = balance;
   if(me) me.balance = balance;
   $('balance').textContent = balance;
+  if(me && typeof me.simpleBalance === 'number'){
+    const bs=$('balanceSplit'); if(bs) bs.textContent = 'Simple ' + me.simpleBalance + ' \u00B7 T Out Coin ' + me.toutBalance;
+    const wt=$('walletTotal'); if(wt) wt.textContent = balance;
+    const ws=$('walletSimple'); if(ws) ws.textContent = me.simpleBalance;
+    const wo=$('walletTout'); if(wo) wo.textContent = me.toutBalance;
+  }
   document.querySelectorAll('.wallet-amt').forEach(el => {
     el.textContent = balance;
     if(prev !== null && prev !== balance){
@@ -2161,6 +2270,21 @@ function setWallet(balance){
       document.querySelectorAll('.wallet-delta').forEach(el => el.classList.remove('show')), 3000);
   }
 }
+let legendGlassBuilt = false;
+function buildLegendGlass(){
+  if(legendGlassBuilt) return; legendGlassBuilt = true;
+  const box = $('legendGlass'); if(!box) return;
+  for(let i=0;i<18;i++){
+    const sh = document.createElement('i');
+    sh.style.left = (3 + i*5.4) + '%';
+    sh.style.width = (8 + (i%4)*4) + 'px';
+    sh.style.height = (14 + (i%5)*5) + 'px';
+    sh.style.animationDuration = (7 + (i%6)*1.6) + 's';
+    sh.style.animationDelay = (-i*0.9) + 's';
+    sh.style.opacity = String(0.45 + (i%4)*0.14);
+    box.appendChild(sh);
+  }
+}
 function renderMe(){
   if(!me) return;
   $('headUser').textContent = me.username; $('headId').textContent = me.id;
@@ -2173,14 +2297,17 @@ function renderMe(){
   document.body.classList.toggle('vip', !!mem && mem.tier === 'vip');
   document.body.classList.toggle('vvip', !!mem && mem.tier === 'vvip');
   document.body.classList.toggle('vvvip', !!mem && mem.tier === 'vvvip');
+  document.body.classList.toggle('legend', !!mem && mem.tier === 'legend');
+  if(mem && mem.tier === 'legend') buildLegendGlass();
   $('memberBadge').textContent = mem ? '\u265B ' + mem.level : '';
   $('memberStatus').innerHTML = mem
     ? '<div><span>Membership</span><strong>\u265B ' + mem.level + '</strong></div>' +
       '<div><span>Days Left</span><strong>' + mem.daysLeft + ' days</strong></div>' +
       '<div><span>Daily Claim</span><strong>' + mem.daily + ' T Coins</strong></div>' +
       '<div><span>Total Claimed</span><strong>' + mem.totalClaimed + ' / ' + mem.total + ' T Coins</strong></div>' +
-      '<div><span>Today\'s Claim</span><strong>' + (mem.claimedToday ? 'Claimed' : 'Not claimed yet') + '</strong></div>'
-    : '<div><span class="muted">No active membership. Request VIP 299, VVIP 599 or VVVIP 999 below.</span></div>';
+      '<div><span>Today\'s Claim</span><strong>' + (mem.claimedToday ? 'Claimed' : 'Not claimed yet') + '</strong></div>' +
+      (mem.bonus ? '<div><span>LEGEND Bonus</span><strong>' + (mem.bonusPaid ? '10,000 T Coins received' : '10,000 T Coins after 30 days') + '</strong></div>' : '')
+    : '<div><span class="muted">No active membership. Request LEGEND 1999, VIP 299, VVIP 599 or VVVIP 999 below.</span></div>';
   const cb = $('claimMember');
   cb.classList.toggle('hidden', !mem);
   cb.disabled = !mem || !mem.claimableToday;
@@ -2209,7 +2336,9 @@ function renderMe(){
     '<div><span>Username</span><strong>'+escHtml(me.username)+'</strong></div>'+
     '<div><span>Mobile / Email</span><strong>'+(me.contact || '-')+'</strong></div>'+
     '<div><span>Level Badge</span><strong>'+(bd.badge ? badgeEmoji(bd.badge)+' '+bd.badge : 'None yet')+'</strong></div>'+
-    '<div><span>Balance</span><strong>'+me.balance+' T Coins</strong></div>'+
+    '<div><span>Total Balance</span><strong>'+me.balance+' T Coins</strong></div>'+
+    '<div><span>Simple Wallet</span><strong>'+(me.simpleBalance||0)+' T Coins</strong></div>'+
+    '<div><span>T Out Coin Wallet</span><strong>'+(me.toutBalance||0)+' T Coins</strong></div>'+
     '<div><span>Total Rounds</span><strong>'+me.totalRounds+'</strong></div>'+
     '<div><span>Total Wins</span><strong>'+me.totalWins+'</strong></div>'+
     '<div><span>Membership</span><strong>'+(me.membership ? '\u265B '+me.membership.level+' ('+me.membership.daysLeft+' days left)' : 'None')+'</strong></div>'+
@@ -2350,7 +2479,7 @@ async function refreshLists(){
   try {
     const h = await api('/api/history');
     $('txList').innerHTML = h.transactions.length ? h.transactions.map(t =>
-      '<div><span>'+t.description+'<br><span class="muted">'+new Date(t.at).toLocaleString()+'</span></span>'+
+      '<div><span>'+t.description+'<br><span class="muted">'+new Date(t.at).toLocaleString()+' &middot; '+(t.walletLabel || (t.wallet==='tout'?'T Out Coin Wallet':t.wallet==='split'?'Simple + T Out Coin Wallet':'Simple Wallet'))+'</span></span>'+
       '<span class="'+(t.amount>=0?'pos':'neg')+'">'+(t.amount>=0?'+':'')+t.amount+'</span></div>').join('')
       : '<div><span class="muted">No transactions yet.</span></div>';
     const histRows = []
@@ -2371,7 +2500,7 @@ async function refreshLists(){
     renderGameHistories(h);
     const lb = await api('/api/leaderboard');
     $('leaderboard').innerHTML = lb.leaderboard.length ? lb.leaderboard.map(r =>
-      '<div><span class="lb-row">'+avatarHtml(r.photo, r.username, 'sm')+'<span class="'+(r.tier==='vip'?'lb-vip':r.tier==='vvip'?'lb-vvip':r.tier==='vvvip'?'lb-vvvip':'')+'">#'+r.rank+' '+(r.membership?'\u265B ':'')+escHtml(r.username)+(r.membership?' ('+r.membership+')':'')+(r.badge?' <span class="level-badge '+r.badge+'">'+badgeEmoji(r.badge)+' '+r.badge+'</span>':'')+'</span></span><strong>'+r.balance+' T Coins</strong></div>').join('')
+      '<div><span class="lb-row">'+avatarHtml(r.photo, r.username, 'sm')+'<span class="'+(r.tier==='vip'?'lb-vip':r.tier==='vvip'?'lb-vvip':r.tier==='vvvip'?'lb-vvvip':r.tier==='legend'?'lb-legend':'')+'">#'+r.rank+' '+(r.membership?'\u265B ':'')+escHtml(r.username)+(r.membership?' ('+r.membership+')':'')+(r.badge?' <span class="level-badge '+r.badge+'">'+badgeEmoji(r.badge)+' '+r.badge+'</span>':'')+'</span></span><strong>'+r.balance+' T Coins</strong></div>').join('')
       : '<div><span class="muted">No players yet.</span></div>';
   } catch(e){}
 }

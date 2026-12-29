@@ -65,6 +65,11 @@ canvas{width:100%;height:auto;display:block}
   box-shadow:0 12px 30px rgba(82,28,50,.28)}
 .head-row{display:flex;align-items:center;gap:14px}
 .avatar img.admin-logo{width:100%;height:100%;object-fit:cover;border-radius:50%}
+
+.pill.legend{background:#000;color:#f6d365;border:1.5px solid #d4a017}
+.chat-wallet-line{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:linear-gradient(120deg,#521C32,#8B5267);color:#fff;border-radius:12px;padding:9px 12px;margin:0 0 12px;font-size:13px;font-weight:700}
+.chat-wallet-line span{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);border-radius:20px;padding:4px 10px;white-space:nowrap}
+.chat-wallet-line .cwl-total{background:#f6d365;color:#000;border-color:#fff0b3}
 </style>
 </head>
 <body>
@@ -163,6 +168,7 @@ canvas{width:100%;height:auto;display:block}
           <option value="VIP 299">VIP 299 (Gold, 20/day, 600 total)</option>
           <option value="VVIP 599">VVIP 599 (Diamond, 40/day, 1200 total)</option>
           <option value="VVVIP 999">VVVIP 999 (Violet Diamond, 83/day, 5000 total, 60 days)</option>
+          <option value="LEGEND 1999">LEGEND 1999 (Jet Black Gold, 50/day, 30 days + 10,000 after 30 days)</option>
         </select>
       </div>
       <div class="row">
@@ -244,6 +250,7 @@ canvas{width:100%;height:auto;display:block}
     <div class="card"><h2>Support Inbox</h2><div class="list" id="threadList"></div></div>
     <div class="card hidden" id="chatCard">
       <h2 id="chatTitle">Chat</h2>
+      <div class="chat-wallet-line" id="chatWalletLine"><span>Simple Wallet: -</span><span>T Out Coin Wallet: -</span><span class="cwl-total">Total: -</span></div>
       <div class="chat" id="chatBox"></div>
       <div class="row" style="margin-top:12px">
         <button class="ghost" id="chatPhotoBtn" style="flex:0 0 76px">Photo</button>
@@ -510,7 +517,7 @@ async function loadUsers(){
     const d = await api('/api/admin/users?q=' + q + '&sort=' + $('userSort').value);
     $('userList').innerHTML = d.users.length ? d.users.map(u =>
       '<div style="cursor:pointer" title="Tap to open wallet" onclick="if(event.target.tagName!==\'BUTTON\')userDetail(\''+u.id+'\')"><span class="user-row">'+avatarHtml(u.photo,u.username)+'<span><strong>'+esc(u.username)+'</strong> ('+u.id+')<br>'+
-      '<span class="muted">'+(u.contact ? esc(u.contact)+' &middot; ' : '')+u.balance+' T Coins &middot; '+u.status+(u.membership?' &middot; \u265B '+u.membership.level+' ('+u.membership.daysLeft+' days left)':'')+' &middot; Rounds '+u.totalRounds+
+      '<span class="muted">'+(u.contact ? esc(u.contact)+' &middot; ' : '')+u.balance+' T Coins (Simple '+(u.simpleBalance||0)+' | T Out Coin '+(u.toutBalance||0)+') &middot; '+u.status+(u.membership?' &middot; \u265B '+u.membership.level+' ('+u.membership.daysLeft+' days left)':'')+' &middot; Rounds '+u.totalRounds+
       ' &middot; Wins '+u.totalWins+' &middot; Joined '+new Date(u.createdAt).toLocaleDateString()+'</span></span></span>'+
       '<span style="display:flex;gap:6px;flex-wrap:wrap">'+
       '<button class="small ghost" onclick="userDetail(\''+u.id+'\')">Open Wallet</button>'+
@@ -535,12 +542,14 @@ window.userDetail = async (userId) => {
       '<div><span>User ID</span><strong>'+u.id+'</strong></div>'+
       '<div><span>Mobile / Email</span><strong>'+esc(u.contact || u.username)+'</strong></div>'+
       '<div><span>Password</span><strong>hidden (secure)</strong></div>'+
-      '<div><span>Wallet Balance</span><strong>'+u.balance+' T Coins</strong></div>'+
+      '<div><span>Total Balance</span><strong>'+u.balance+' T Coins</strong></div>'+
+      '<div><span>Simple Wallet</span><strong>'+(u.simpleBalance||0)+' T Coins</strong></div>'+
+      '<div><span>T Out Coin Wallet</span><strong>'+(u.toutBalance||0)+' T Coins</strong></div>'+
       '<div><span>Membership</span><strong>'+(u.membership ? '\u265B '+u.membership.level+' &middot; '+u.membership.daysLeft+' days left &middot; claimed '+u.membership.totalClaimed+'/'+u.membership.total : 'None')+'</strong></div>'+
       '<div><span>Status</span><strong>'+u.status+'</strong></div>'+
       '<div><span>Joined</span><strong>'+new Date(u.createdAt).toLocaleString()+'</strong></div>';
     $('udStats').innerHTML =
-      [['Balance',u.balance],['Total Bets',st.totalBets],['Bet Amount',st.totalBetAmount],
+      [['Total',u.balance],['Simple Wallet',u.simpleBalance||0],['T Out Coin',u.toutBalance||0],['Total Bets',st.totalBets],['Bet Amount',st.totalBetAmount],
        ['Wins',st.wins],['Losses',st.losses],['Total Won',st.totalWon],
        ['Win Streak',u.winStreak],['Best Streak',u.bestStreak],['Level',u.level]]
       .map(x=>'<div class="stat"><b>'+x[1]+'</b><span>'+x[0]+'</span></div>').join('');
@@ -550,7 +559,7 @@ window.userDetail = async (userId) => {
       '<strong>'+(!b.settled ? 'Pending' : b.won ? '<span style="color:var(--green)">Won +'+b.payout+'</span>' : '<span style="color:var(--red)">Lost</span>')+'</strong></div>').join('')
       : '<div><span class="muted">No bets yet.</span></div>';
     $('udTx').innerHTML = d.transactions.length ? d.transactions.map(t =>
-      '<div><span>'+esc(t.description)+'<br><span class="muted">'+t.type+' &middot; '+when(t.at)+'</span></span>'+
+      '<div><span>'+esc(t.description)+'<br><span class="muted">'+t.type+' &middot; '+(t.walletLabel||'Simple Wallet')+' &middot; '+when(t.at)+'</span></span>'+
       '<strong style="color:'+(t.amount>=0?'var(--green)':'var(--red)')+'">'+(t.amount>0?'+':'')+t.amount+'</strong></div>').join('')
       : '<div><span class="muted">No transactions yet.</span></div>';
     const sb = $('udSuspend');
@@ -655,7 +664,7 @@ async function loadMemberships(){
   try {
     const d = await api('/api/admin/memberships');
     $('memReqList').innerHTML = d.requests.length ? d.requests.map(r =>
-      '<div><span><strong>'+esc(r.username)+'</strong> ('+r.userId+') wants <span class="pill '+(r.level==='VVVIP 999'?'vvvip':r.level==='VVIP 599'?'vvip':'vip')+'">\u265B '+r.level+'</span> '+
+      '<div><span><strong>'+esc(r.username)+'</strong> ('+r.userId+') wants <span class="pill '+(r.level==='LEGEND 1999'?'legend':r.level==='VVVIP 999'?'vvvip':r.level==='VVIP 599'?'vvip':'vip')+'">\u265B '+r.level+'</span> '+
       '<span class="pill '+(r.status==='PENDING'?'pend':r.status==='APPROVED'?'ok':'no')+'">'+r.status+'</span><br>'+
       '<span class="muted">'+r.id+' &middot; '+when(r.at)+(r.note?' &middot; Note: '+esc(r.note):'')+'</span></span>'+
       (r.status==='PENDING'
@@ -664,9 +673,9 @@ async function loadMemberships(){
       '</div>').join('')
       : '<div><span class="muted">No membership requests yet.</span></div>';
     $('memList').innerHTML = d.members.length ? d.members.map(m =>
-      '<div><span><strong>'+esc(m.username)+'</strong> ('+m.id+') <span class="pill '+(m.membership.tier==='vvvip'?'vvvip':m.membership.tier==='vvip'?'vvip':'vip')+'">\u265B '+m.membership.level+'</span><br>'+
+      '<div><span><strong>'+esc(m.username)+'</strong> ('+m.id+') <span class="pill '+(m.membership.tier==='legend'?'legend':m.membership.tier==='vvvip'?'vvvip':m.membership.tier==='vvip'?'vvip':'vip')+'">\u265B '+m.membership.level+'</span><br>'+
       '<span class="muted">'+m.membership.daysLeft+' days left &middot; claimed '+m.membership.totalClaimed+'/'+m.membership.total+
-      ' &middot; today '+(m.membership.claimedToday?'claimed':'not claimed')+' &middot; balance '+m.balance+' T Coins</span></span>'+
+      ' &middot; today '+(m.membership.claimedToday?'claimed':'not claimed')+' &middot; Total '+m.balance+' (Simple '+(m.simpleBalance||0)+' | T Out Coin '+(m.toutBalance||0)+') T Coins</span></span>'+
       '<button class="small ghost" onclick="memRemove(\''+m.id+'\')">Remove</button></div>').join('')
       : '<div><span class="muted">No active members yet.</span></div>';
   } catch(e){ toast(e.message); }
@@ -787,7 +796,7 @@ async function loadThreads(){
     $('threadList').innerHTML = d.threads.length ? d.threads.map(t =>
       '<div><span class="user-row">'+avatarHtml(t.photo,t.username,'sm')+'<span><strong>'+esc(t.username)+'</strong> ('+t.userId+')'+
       (t.unread?' <span class="badge">'+t.unread+' new</span>':'')+
-      '<br><span class="muted">'+esc(t.last.slice(0,70))+' &middot; '+when(t.at)+'</span></span></span>'+
+      '<br><span class="muted">'+esc(t.last.slice(0,70))+' &middot; '+when(t.at)+' &middot; Simple '+(t.simpleBalance||0)+' | T Out Coin '+(t.toutBalance||0)+' | Total '+(t.balance||0)+'</span></span></span>'+
       '<button class="small" onclick="openChat(\''+t.userId+'\',\''+esc(t.username)+'\')">Open Chat</button></div>').join('')
       : '<div><span class="muted">No conversations yet.</span></div>';
   } catch(e){ toast(e.message); }
@@ -803,6 +812,8 @@ async function loadChat(){
   try {
     const d = await api('/api/admin/chat?userId=' + encodeURIComponent(chatUserId));
     chatUserPhoto = d.userPhoto || '';
+    const cwl = $('chatWalletLine');
+    if(cwl) cwl.innerHTML = '<span>Simple Wallet: '+(d.simpleBalance||0)+' T Coins</span><span>T Out Coin Wallet: '+(d.toutBalance||0)+' T Coins</span><span class="cwl-total">Total: '+(d.balance||0)+' T Coins</span>';
     $('chatBox').innerHTML = d.messages.map(m =>
       chatMsgHtml(m, m.from==='admin')).join('');
     $('chatBox').scrollTop = $('chatBox').scrollHeight;

@@ -66,6 +66,7 @@ function normalizeDb() {
     if (!Number.isFinite(u.bigsmallBets))
       u.bigsmallBets = (db.predictions || []).filter(x => x.userId === u.id).length;
     if (!Number.isFinite(u.referSpinEarning)) u.referSpinEarning = 0;
+    ensureWallet(u);
     if (!u.referCode || seenCodes.has(String(u.referCode).toUpperCase())) u.referCode = makeReferCode(seenCodes);
     seenCodes.add(String(u.referCode).toUpperCase());
   }
@@ -211,11 +212,62 @@ function isAdmin(req) {
   const t = parseCookies(req).tcoin_admin;
   return !!(t && db.adminSessions[t]);
 }
-function addTx(user, amount, type, description) {
+/* ---------- two wallets ----------
+   balance = total (kept for old code/data). simpleBalance: admin add /
+   gift / refer / bonus / scratch. toutBalance (T Out Coin Wallet): game
+   winnings + membership coins. Old users: whole balance -> Simple. */
+function ensureWallet(u) {
+  if (!u || typeof u !== 'object') return u;
+  if (!Number.isFinite(u.balance)) u.balance = 0;
+  const hasSimple = Number.isFinite(u.simpleBalance);
+  const hasTout = Number.isFinite(u.toutBalance);
+  if (hasSimple && hasTout) {
+    u.simpleBalance = Math.max(0, Math.floor(u.simpleBalance));
+    u.toutBalance = Math.max(0, Math.floor(u.toutBalance));
+    u.balance = u.simpleBalance + u.toutBalance;
+  } else if (hasTout) {
+    u.toutBalance = Math.max(0, Math.min(Math.floor(u.toutBalance), u.balance));
+    u.simpleBalance = u.balance - u.toutBalance;
+  } else if (hasSimple) {
+    u.simpleBalance = Math.max(0, Math.min(Math.floor(u.simpleBalance), u.balance));
+    u.toutBalance = u.balance - u.simpleBalance;
+  } else {
+    u.simpleBalance = Math.max(0, u.balance);
+    u.toutBalance = 0;
+    u.balance = u.simpleBalance;
+  }
+  return u;
+}
+function walletInfo(u) {
+  ensureWallet(u);
+  return { simple: u.simpleBalance, tout: u.toutBalance, total: u.balance,
+    simpleBalance: u.simpleBalance, toutBalance: u.toutBalance, balance: u.balance };
+}
+function walletLabel(w) {
+  return w === 'tout' ? 'T Out Coin Wallet' : w === 'split' ? 'Simple + T Out Coin Wallet' : 'Simple Wallet';
+}
+function addTx(user, amount, type, description, wallet) {
+  ensureWallet(user);
+  const w = wallet && typeof wallet === 'object' ? wallet : { wallet: wallet || 'simple' };
   const tx = { id: uid('TX'), userId: user.id, amount, type, description,
-    status: 'COMPLETED', at: now(), balanceAfter: user.balance };
+    status: 'COMPLETED', at: now(), balanceAfter: user.balance,
+    wallet: w.wallet || 'simple', walletLabel: walletLabel(w.wallet || 'simple'),
+    simpleAmount: w.simpleAmount || 0, toutAmount: w.toutAmount || 0,
+    simpleAfter: user.simpleBalance, toutAfter: user.toutBalance };
   db.transactions.unshift(tx);
   return tx;
+}
+/* Game stake: Simple Wallet first, then T Out Coin Wallet. */
+function debitGame(user, amount, type, description) {
+  ensureWallet(user);
+  const fromSimple = Math.min(user.simpleBalance, amount);
+  const fromTout = amount - fromSimple;
+  user.simpleBalance -= fromSimple;
+  user.toutBalance -= fromTout;
+  user.balance = user.simpleBalance + user.toutBalance;
+  const wallet = fromSimple && fromTout ? 'split' : fromTout ? 'tout' : 'simple';
+  return addTx(user, -amount, type, description,
+    { wallet, simpleAmount: -fromSimple, toutAmount: -fromTout });
 }
 function notify(userId, title, text, type) {
   if (!userId) return;
@@ -230,9 +282,25 @@ function notify(userId, title, text, type) {
    wallet popup only - no bell notification. Refer/membership/admin/broadcast
    events send their own notify() calls. */
 const BELL_CREDIT_TYPES = { ADMIN_CREDIT: 1, ADD_COIN_REQUEST: 1, MEMBERSHIP_CLAIM: 1, ALL_BONUS: 1 };
+const TOUT_CREDIT_TYPES = { GAME_WIN: 1, GAME_DRAW: 1, MEMBERSHIP_CLAIM: 1, LEGEND_BONUS: 1, STREAK_BONUS: 1 };
 function credit(user, amount, type, description, silent) {
-  user.balance += amount;
-  const tx = addTx(user, amount, type, description);
+  ensureWallet(user);
+  let wallet, simpleAmount = 0, toutAmount = 0;
+  if (amount < 0) { // admin deduct: Simple first, then T Out Coin
+    const cut = -amount;
+    const fromSimple = Math.min(user.simpleBalance, cut);
+    const fromTout = cut - fromSimple;
+    user.simpleBalance -= fromSimple;
+    user.toutBalance -= fromTout;
+    simpleAmount = -fromSimple; toutAmount = -fromTout;
+    wallet = fromSimple && fromTout ? 'split' : fromTout ? 'tout' : 'simple';
+  } else if (TOUT_CREDIT_TYPES[type]) {
+    user.toutBalance += amount; toutAmount = amount; wallet = 'tout';
+  } else {
+    user.simpleBalance += amount; simpleAmount = amount; wallet = 'simple';
+  }
+  user.balance = user.simpleBalance + user.toutBalance;
+  const tx = addTx(user, amount, type, description, { wallet, simpleAmount, toutAmount });
   if (amount > 0 && !silent && BELL_CREDIT_TYPES[type]) notify(user.id, 'T Coins Added',
     '+' + amount + ' T Coins - ' + description, 'coins');
   return tx;
@@ -1678,8 +1746,7 @@ function startQuizMatch(a, b) {
   const ua = db.users.find(u => u.id === a.userId);
   const ub = db.users.find(u => u.id === b.userId);
   for (const [u, other] of [[ua, ub], [ub, ua]]) {
-    u.balance -= a.amount;
-    addTx(u, -a.amount, 'GAME_BET', 'Quiz Duel vs ' + displayName(other));
+    debitGame(u, a.amount, 'GAME_BET', 'Quiz Duel vs ' + displayName(other));
     markPlayed(u);
   }
   const m = { id: uid('QZ'), status: 'active', qIndex, order,
@@ -1713,7 +1780,9 @@ const MEMBERSHIP_PLANS = {
   'VIP 299':   { level: 'VIP 299',   tier: 'vip',   rank: 1, daily: 20, total: 600,  days: 30 },
   'VVIP 599':  { level: 'VVIP 599',  tier: 'vvip',  rank: 2, daily: 40, total: 1200, days: 30 },
   // 5000 coins over 60 days: 83/day, final (60th) claim pays the rest (103)
-  'VVVIP 999': { level: 'VVVIP 999', tier: 'vvvip', rank: 3, daily: 83, total: 5000, days: 60 }
+  'VVVIP 999': { level: 'VVVIP 999', tier: 'vvvip', rank: 3, daily: 83, total: 5000, days: 60 },
+  // LEGEND: 50/day x 30 days by claim + one-time 10,000 after 30 days
+  'LEGEND 1999': { level: 'LEGEND 1999', tier: 'legend', rank: 4, daily: 50, total: 1500, days: 30, bonus: 10000, bonusAfterDays: 30 }
 };
 function membershipClaimAmount(m) {
   const remaining = Math.max(0, m.total - (m.totalClaimed || 0));
@@ -1721,9 +1790,29 @@ function membershipClaimAmount(m) {
   if (claimsDone >= (m.days || 30) - 1) return remaining; // last day: pay the rest
   return Math.min(m.daily, remaining);
 }
+function processLegendBonus(u) {
+  const m = u && u.membership;
+  if (!m || m.level !== 'LEGEND 1999' || m.bonusPaid) return false;
+  const plan = MEMBERSHIP_PLANS[m.level];
+  const bonusAt = m.bonusAt || (m.startedAt + (plan.bonusAfterDays || 30) * 86400000);
+  if (now() < bonusAt) return false;
+  m.bonusPaid = true; m.bonusPaidAt = now();
+  credit(u, plan.bonus, 'LEGEND_BONUS', 'LEGEND 1999 - 30 days complete, 10,000 T Coins bonus');
+  notify(u.id, 'LEGEND Bonus', '+10,000 T Coins added to your T Out Coin Wallet. 30 days of LEGEND 1999 complete!', 'membership');
+  db.messages.push({ id: uid('M'), userId: u.id, from: 'admin', at: now(),
+    text: 'LEGEND 1999 bonus: +10,000 T Coins added to your T Out Coin Wallet. Your 30 days are complete. You are a true LEGEND!' });
+  return true;
+}
+function processMembershipBonuses() {
+  let changed = false;
+  for (const u of db.users || []) if (processLegendBonus(u)) changed = true;
+  if (changed) saveDb();
+  return changed;
+}
 function membershipInfo(u) {
   const m = u && u.membership;
   if (!m || !MEMBERSHIP_PLANS[m.level]) return null;
+  processLegendBonus(u);
   if (now() >= m.expiresAt) return null; // expired: UI back to normal
   const today = istDate();
   const claimedToday = (m.claimDates || []).includes(today);
@@ -1733,12 +1822,18 @@ function membershipInfo(u) {
     total: m.total, totalClaimed: m.totalClaimed || 0,
     startedAt: m.startedAt, expiresAt: m.expiresAt,
     daysLeft: Math.max(0, Math.min(m.days || 30, Math.ceil((m.expiresAt - now()) / 86400000))),
+    bonus: MEMBERSHIP_PLANS[m.level].bonus || 0,
+    bonusAt: m.bonusAt || (MEMBERSHIP_PLANS[m.level].bonus ? m.startedAt + (MEMBERSHIP_PLANS[m.level].bonusAfterDays || 30) * 86400000 : null),
+    bonusPaid: !!m.bonusPaid,
     claimedToday, claimableToday: !claimedToday && (m.totalClaimed || 0) < m.total };
 }
 function grantMembership(u, level) {
   const plan = MEMBERSHIP_PLANS[level];
   u.membership = { level: plan.level, daily: plan.daily, total: plan.total, days: plan.days,
     startedAt: now(), expiresAt: now() + plan.days * 86400000,
+    bonus: plan.bonus || 0,
+    bonusAt: plan.bonus ? now() + (plan.bonusAfterDays || plan.days) * 86400000 : null,
+    bonusPaid: false,
     totalClaimed: 0, claimDates: [], lastClaimDate: null };
   return membershipInfo(u);
 }
@@ -1830,7 +1925,8 @@ function usernameTaken(name, exceptId) {
 }
 function publicUser(u) {
   const streak = playStreak(u);
-  return { id: u.id, username: displayName(u), displayName: u.displayName || '', contact: u.contact || '', balance: u.balance, status: u.status, badge: badgeInfo(u),
+  ensureWallet(u);
+  return { id: u.id, username: displayName(u), displayName: u.displayName || '', contact: u.contact || '', balance: u.balance, simpleBalance: u.simpleBalance, toutBalance: u.toutBalance, wallets: walletInfo(u), status: u.status, badge: badgeInfo(u),
     createdAt: u.createdAt, totalRounds: u.totalRounds || 0, totalWins: u.totalWins || 0,
     winStreak: u.winStreak || 0, bestStreak: u.bestStreak || 0,
     level: Math.floor((u.xp || 0) / 200) + 1, xp: u.xp || 0, referSpins: u.referSpins || 0,
@@ -1840,7 +1936,7 @@ function publicUser(u) {
 
 /* ---------- API ---------- */
 async function api(req, res, url) {
-  settle(); settleNumberBets(); settleQuizMatches(); pruneGameRecords();
+  settle(); settleNumberBets(); settleQuizMatches(); pruneGameRecords(); processMembershipBonuses();
   if (url.pathname.includes('/chat') || url.pathname === '/api/admin/threads') cleanupExpiredPhotos();
   const p = url.pathname;
   const body = req.method === 'POST' ? await readBody(req) : {};
@@ -1864,7 +1960,7 @@ async function api(req, res, url) {
       return sendJson(res, 400, { error: 'An account with this ' + (contact.type === 'phone' ? 'mobile number' : 'email') + ' already exists. Please log in.' });
     const u = { id: 'TC' + (db.nextUser++), username: contact.value, displayName: chosenName, contact: contact.value,
       contactType: contact.type, password: hashPassword(password),
-      balance: 0, status: 'ACTIVE', createdAt: now(), welcomeBonus: true,
+      balance: 0, simpleBalance: 0, toutBalance: 0, status: 'ACTIVE', createdAt: now(), welcomeBonus: true,
       totalRounds: 0, totalWins: 0, winStreak: 0, bestStreak: 0, xp: 0, playDays: [],
       referCode: makeReferCode(new Set(db.users.map(x => String(x.referCode || '').toUpperCase()))),
       referredBy: null, referBonusPaid: false, referGiftPaid: false };
@@ -2034,8 +2130,7 @@ async function api(req, res, url) {
     if (!amount || amount < 1) return sendJson(res, 400, { error: 'Minimum amount is 1 T Coin.' });
     if (amount > user.balance) return sendJson(res, 400, { error: 'Not enough T Coins in your wallet.' });
     if (r.locked) return sendJson(res, 400, { error: 'Round is locked. Wait for the next round.' });
-    user.balance -= amount;
-    addTx(user, -amount, 'GAME_BET', 'Round ' + r.id + ' - ' + pick);
+    debitGame(user, amount, 'GAME_BET', 'Round ' + r.id + ' - ' + pick);
     db.predictions.unshift({ id: uid('P'), userId: user.id, roundId: r.id, pick, amount,
       settled: false, at: now() });
     user.bigsmallBets = (Number.isFinite(user.bigsmallBets) ? user.bigsmallBets : 0) + 1;
@@ -2079,8 +2174,7 @@ async function api(req, res, url) {
     if (amount > user.balance) return sendJson(res, 400, { error: 'Not enough T Coins in your wallet.' });
     const won = pick === result;
     const payout = won ? amount * mult : 0;
-    user.balance -= amount;
-    addTx(user, -amount, 'GAME_BET', GAME_NAMES[game] + ' - ' + pick);
+    debitGame(user, amount, 'GAME_BET', GAME_NAMES[game] + ' - ' + pick);
     const play = { id: uid('G'), userId: user.id, game, pick, result, amount,
       won, payout, settled: true, requestId, at: now() };
     db.plays.unshift(play);
@@ -2122,8 +2216,7 @@ async function api(req, res, url) {
     const treasureBoxes = positions.slice(0, 3).sort((a, b) => a - b);
     const won = treasureBoxes.includes(box);
     const payout = won ? amount * 3 : 0;
-    user.balance -= amount;
-    addTx(user, -amount, 'GAME_BET', 'Treasure Box - Box ' + box);
+    debitGame(user, amount, 'GAME_BET', 'Treasure Box - Box ' + box);
     db.plays.unshift({ id: uid('G'), userId: user.id, game: 'treasure', pick: box,
       result: won ? 'TREASURE' : 'BOMB', treasureBoxes, amount, won, payout,
       settled: true, requestId, at: now() });
@@ -2166,8 +2259,7 @@ async function api(req, res, url) {
     const mult = PLINKO_MULTS[slot];
     const payout = Math.round(amount * mult);
     const won = payout > amount;
-    user.balance -= amount;
-    addTx(user, -amount, 'GAME_BET', 'Plinko - drop');
+    debitGame(user, amount, 'GAME_BET', 'Plinko - drop');
     db.plays.unshift({ id: uid('G'), userId: user.id, game: 'plinko', pick: 'Drop',
       result: mult + 'x', path, slot, mult, amount, won, payout,
       settled: true, requestId, at: now() });
@@ -2207,8 +2299,7 @@ async function api(req, res, url) {
     const draw = pick === result;
     const won = !draw && beats[pick] === result;
     const payout = won ? amount * 2 : draw ? amount : 0;
-    user.balance -= amount;
-    addTx(user, -amount, 'GAME_BET', 'Rock Paper Scissors - ' + pick);
+    debitGame(user, amount, 'GAME_BET', 'Rock Paper Scissors - ' + pick);
     db.plays.unshift({ id: uid('G'), userId: user.id, game: 'rps', pick, result,
       amount, won, draw, payout, settled: true, requestId, at: now() });
     pruneGameRecords();
@@ -2240,8 +2331,7 @@ async function api(req, res, url) {
     const amount = Math.floor(Number(body.amount));
     if (!amount || amount < 1) return sendJson(res, 400, { error: 'Minimum amount is 1 T Coin.' });
     if (amount > user.balance) return sendJson(res, 400, { error: 'Not enough T Coins in your wallet.' });
-    user.balance -= amount;
-    addTx(user, -amount, 'GAME_BET', 'Tower Building - entry');
+    debitGame(user, amount, 'GAME_BET', 'Tower Building - entry');
     const sess = { id: uid('TW'), userId: user.id, amount, floors: 0,
       width: 60, prevX: 20, prevW: 60, blocks: [{ x: 20, w: 60 }],
       speed: towerSpeed(0), floorStartedAt: now(),
@@ -2302,8 +2392,7 @@ async function api(req, res, url) {
     if (!amount || amount < 1) return sendJson(res, 400, { error: 'Minimum amount is 1 T Coin.' });
     if (![3, 5, 10].includes(bombs)) return sendJson(res, 400, { error: 'Choose 3, 5 or 10 bombs.' });
     if (amount > user.balance) return sendJson(res, 400, { error: 'Not enough T Coins in your wallet.' });
-    user.balance -= amount;
-    addTx(user, -amount, 'GAME_BET', 'Mines - ' + bombs + ' bombs');
+    debitGame(user, amount, 'GAME_BET', 'Mines - ' + bombs + ' bombs');
     const cells = Array.from({ length: 25 }, (_, i) => i);
     for (let i = cells.length - 1; i > 0; i--) {
       const j = crypto.randomInt(i + 1);
@@ -2427,8 +2516,7 @@ async function api(req, res, url) {
     if (!amount || amount < 1) return sendJson(res, 400, { error: 'Minimum amount is 1 T Coin.' });
     if (amount > user.balance) return sendJson(res, 400, { error: 'Not enough T Coins in your wallet.' });
     if (r.locked) return sendJson(res, 400, { error: 'Round is locked. Wait for the next round.' });
-    user.balance -= amount;
-    addTx(user, -amount, 'GAME_BET', 'Number Guess round ' + r.id + ' - number ' + number);
+    debitGame(user, amount, 'GAME_BET', 'Number Guess round ' + r.id + ' - number ' + number);
     db.numberBets.unshift({ id: uid('N'), userId: user.id, roundId: r.id, number, amount,
       settled: false, at: now() });
     pruneGameRecords();
@@ -2498,7 +2586,7 @@ async function api(req, res, url) {
   if (p === '/api/membership/request' && req.method === 'POST') {
     if (needUser()) return;
     const plan = MEMBERSHIP_PLANS[String(body.level || '')];
-    if (!plan) return sendJson(res, 400, { error: 'Choose VIP 299, VVIP 599 or VVVIP 999.' });
+    if (!plan) return sendJson(res, 400, { error: 'Choose VIP 299, VVIP 599, VVVIP 999 or LEGEND 1999.' });
     const active = membershipInfo(user);
     if (active && active.level === plan.level)
       return sendJson(res, 400, { error: 'You already have ' + plan.level + ' membership.' });
@@ -2771,8 +2859,9 @@ async function api(req, res, url) {
     }
     if (p === '/api/admin/memberships') {
       const members = db.users.filter(u => membershipInfo(u)).map(u => ({
-        id: u.id, username: displayName(u), contact: u.contact || '', balance: u.balance, photo: u.photo || '',
-        membership: membershipInfo(u) }));
+        id: u.id, username: displayName(u), contact: u.contact || '', balance: u.balance,
+        simpleBalance: ensureWallet(u).simpleBalance, toutBalance: u.toutBalance, wallets: walletInfo(u),
+        photo: u.photo || '', membership: membershipInfo(u) }));
       return sendJson(res, 200, { requests: db.membershipRequests.slice(0, 100), members });
     }
     if (p === '/api/admin/membership-request-action' && req.method === 'POST') {
@@ -2812,7 +2901,7 @@ async function api(req, res, url) {
         saveDb();
         return sendJson(res, 200, { ok: true, membership: null });
       }
-      if (!MEMBERSHIP_PLANS[level]) return sendJson(res, 400, { error: 'Choose VIP 299, VVIP 599 or VVVIP 999.' });
+      if (!MEMBERSHIP_PLANS[level]) return sendJson(res, 400, { error: 'Choose VIP 299, VVIP 599, VVVIP 999 or LEGEND 1999.' });
       const info = grantMembership(u, level);
       db.messages.push({ id: uid('M'), userId: u.id, from: 'admin', at: now(),
         text: 'Admin has given you ' + level + ' membership. Open the Membership page to claim your daily T Coins.' });
@@ -2888,7 +2977,7 @@ async function api(req, res, url) {
       logAdmin(amount > 0 ? 'COIN_CREDIT' : 'COIN_DEDUCT',
         u.username + ' (' + u.id + ') ' + (amount > 0 ? '+' : '') + amount + ' T Coins. New balance ' + u.balance);
       saveDb();
-      return sendJson(res, 200, { ok: true, balance: u.balance });
+      return sendJson(res, 200, { ok: true, balance: u.balance, simpleBalance: u.simpleBalance, toutBalance: u.toutBalance, wallets: walletInfo(u) });
     }
     if (p === '/api/admin/suspend' && req.method === 'POST') {
       const u = db.users.find(x => x.id === body.userId);
@@ -2928,7 +3017,8 @@ async function api(req, res, url) {
       }
       const threads = Object.values(byUser).sort((a, b) => b.at - a.at).map(t => {
         const u = db.users.find(x => x.id === t.userId);
-        return Object.assign(t, { username: u ? displayName(u) : t.userId, contact: u ? (u.contact || '') : '', balance: u ? u.balance : 0, photo: u ? (u.photo || '') : '' });
+        if (u) ensureWallet(u);
+        return Object.assign(t, { username: u ? displayName(u) : t.userId, contact: u ? (u.contact || '') : '', balance: u ? u.balance : 0, simpleBalance: u ? u.simpleBalance : 0, toutBalance: u ? u.toutBalance : 0, wallets: u ? walletInfo(u) : null, photo: u ? (u.photo || '') : '' });
       });
       return sendJson(res, 200, { threads });
     }
@@ -2937,7 +3027,7 @@ async function api(req, res, url) {
       db.messages.forEach(m => { if (m.userId === userId && m.from === 'user') m.readByAdmin = true; });
       saveDb();
       const cu = db.users.find(x => x.id === userId);
-      return sendJson(res, 200, { messages: db.messages.filter(m => m.userId === userId).slice(-100), userPhoto: cu ? (cu.photo || '') : '' });
+      return sendJson(res, 200, { messages: db.messages.filter(m => m.userId === userId).slice(-100), userPhoto: cu ? (cu.photo || '') : '', username: cu ? displayName(cu) : userId, balance: cu ? cu.balance : 0, simpleBalance: cu ? ensureWallet(cu).simpleBalance : 0, toutBalance: cu ? cu.toutBalance : 0, wallets: cu ? walletInfo(cu) : null });
     }
     if (p === '/api/admin/chat' && req.method === 'POST') {
       const text = String(body.text || '').trim().slice(0, 1000);
@@ -3067,18 +3157,18 @@ async function api(req, res, url) {
       return sendJson(res, 200, { days });
     }
     if (p === '/api/admin/export-users') {
-      const rows = [['User ID','Username','Phone/Email','Balance','Status','Joined','Total Rounds','Total Wins','Win Streak','Best Streak','Level']];
+      const rows = [['User ID','Username','Phone/Email','Total Balance','Simple Wallet','T Out Coin Wallet','Status','Joined','Total Rounds','Total Wins','Win Streak','Best Streak','Level']];
       for (const u of db.users) { const pu = publicUser(u);
-        rows.push([u.id, displayName(u), u.contact || '', u.balance, u.status, new Date(u.createdAt).toISOString(),
+        rows.push([u.id, displayName(u), u.contact || '', u.balance, pu.simpleBalance, pu.toutBalance, u.status, new Date(u.createdAt).toISOString(),
           pu.totalRounds, pu.totalWins, pu.winStreak, pu.bestStreak, pu.level]); }
       logAdmin('EXPORT', 'Users CSV downloaded'); saveDb();
       return sendCsv(res, 'tcoin-users.csv', rows);
     }
     if (p === '/api/admin/export-transactions') {
-      const rows = [['Transaction ID','User ID','Username','Amount','Type','Description','Balance After','Time']];
+      const rows = [['Transaction ID','User ID','Username','Amount','Type','Wallet','Description','Balance After','Time']];
       for (const t of db.transactions) {
         const u = db.users.find(x => x.id === t.userId);
-        rows.push([t.id, t.userId, u ? displayName(u) : '', t.amount, t.type, t.description,
+        rows.push([t.id, t.userId, u ? displayName(u) : '', t.amount, t.type, t.walletLabel || 'Simple Wallet', t.description,
           t.balanceAfter, new Date(t.at).toISOString()]); }
       logAdmin('EXPORT', 'Transactions CSV downloaded'); saveDb();
       return sendCsv(res, 'tcoin-transactions.csv', rows);
