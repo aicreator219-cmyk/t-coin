@@ -3217,7 +3217,10 @@ async function loadAnnouncement(){
   } catch(e){}
 }
 $('addCoinBtn').onclick = () => { loadAnnouncement(); $('addModal').classList.add('open'); };
-$('tOutBtn').onclick = () => openChat('Hello admin, I want to talk about T Out Coin.');
+$('tOutBtn').onclick = async () => {
+  try { await post('/api/tout-request', {}); openChat(''); }
+  catch(e){ openChat('Hello admin, I want to talk about T Out Coin.'); }
+};
 $('addSubmit').onclick = async () => {
   try {
     const amount = Math.floor(Number($('addAmount').value));

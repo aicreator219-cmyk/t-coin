@@ -41,7 +41,9 @@ function normalizeDb() {
   }
   for (const k of ['users','transactions','requests','messages','predictions','membershipRequests','plays','numberBets','notifications','broadcasts','referSpinLog','scratchLog','helpRequests']) db[k] = db[k] || [];
   if (!db.gameEnabled || typeof db.gameEnabled !== 'object') db.gameEnabled = {};
-  for (const g of ['bigsmall','coinflip','dice','numberguess','treasure','tower','plinko','rps','mines','quizduel'])
+  // GAME_NAMES (neeche) me naya game jodte hi uska on/off aur AI help
+  // "Games" vishay me apne aap jud jata hai - alag se kuch nahi karna.
+  for (const g of Object.keys(GAME_NAMES))
     if (typeof db.gameEnabled[g] !== 'boolean') db.gameEnabled[g] = true;
   db.towerSessions = Array.isArray(db.towerSessions) ? db.towerSessions : [];
   db.minesSessions = Array.isArray(db.minesSessions) ? db.minesSessions : [];
@@ -51,6 +53,17 @@ function normalizeDb() {
   db.sessions = db.sessions || {}; db.adminSessions = db.adminSessions || {};
   if (typeof db.announcement !== 'string') db.announcement = '';
   if (typeof db.announcementPhoto !== 'string') db.announcementPhoto = '';
+  // Add T Coin / T Out Coin turant message (admin panel se likha jata hai)
+  if (!db.requestMessages || typeof db.requestMessages !== 'object') db.requestMessages = {};
+  for (const kind of ['add', 'tout']) {
+    const c = db.requestMessages[kind];
+    if (!c || typeof c !== 'object') db.requestMessages[kind] = { message: '', photo: '', enabled: true };
+    else {
+      if (typeof c.message !== 'string') c.message = '';
+      if (typeof c.photo !== 'string') c.photo = '';
+      if (typeof c.enabled !== 'boolean') c.enabled = true;
+    }
+  }
   db.instagramUrl = normalizeInstagramUrl(db.instagramUrl) || ''; // purana link bhi chalega; khali ho to ball Server Down dikhayega
   db.adminLog = db.adminLog || [];
   if (typeof db.gamePaused !== 'boolean') db.gamePaused = false;
@@ -357,23 +370,46 @@ function cleanupExpiredPhotos() {
   const cutoff = now() - PHOTO_TTL_MS;
   let changed = false;
   for (const m of db.messages) {
-    if (m.photo && m.from !== 'ai' && (m.at || 0) < cutoff) { delete m.photo; m.photoExpired = true; changed = true; }
+    if (m.photo && m.from !== 'ai' && !m.autoRequest && (m.at || 0) < cutoff) { delete m.photo; m.photoExpired = true; changed = true; }
   }
   if (changed) saveDb();
   return changed;
 }
 
+/* ---------- Add T Coin / T Out Coin turant message ----------
+   User request kare to request admin ke paas jati hai, aur saath hi admin ka
+   likha message (+ photo ho to photo) turant user ki chat me chala jata hai.
+   Message khaali ho ya band (enabled false) ho to kuch nahi jata. */
+function pushRequestAutoMessage(userId, kind) {
+  const c = db.requestMessages && db.requestMessages[kind];
+  if (!c || c.enabled === false) return false;
+  const text = String(c.message || '').trim();
+  if (!text) return false; // message khaali = kuch nahi jayega
+  const msg = { id: uid('M'), userId, from: 'admin', text, at: now(), autoRequest: kind };
+  if (c.photo) msg.photo = c.photo;
+  db.messages.push(msg);
+  return true;
+}
+
 /* ---------- AI Help Dost ----------
-   Vishay (category) -> sawal -> jawab. 10 game ke vishay pehle se bane hain;
-   admin panel se naye vishay/sawal/jawab/photo jode ja sakte hain.
+   Vishay (category) -> sawal -> jawab.
+   Saare game ke sawal-jawab ek hi "Games" vishay ke andar hain (30 Dec).
+   NAYA GAME ADD KARNA HO TO: GAME_NAMES me game ka naam jodo aur chaaho to
+   neeche aiSeedGameHelp() me uske khaas sawal-jawab likho. Na likho to aam
+   sawal-jawab (kaise kheloon / jeet kitni) apne aap ban kar "Games" vishay
+   me jud jayenge - admin ko alag se kuch nahi banana padega.
+   Baaki vishay admin khud panel se banata hai.
    AI sirf game khelna batata hai. Coin/membership/paise ka sawal aur jo
    sawal samajh na aaye, wo admin support chat me jata hai (needsAdmin). */
 const AI_PHOTO_MAX = 600 * 1024; // admin ke jawab ki photo, hamesha ke liye save hoti hai
 function aiQ(q, a, qHi, aHi) {
   return { id: uid('AQ'), q, a, qHi: qHi || '', aHi: aHi || '', photo: '', enabled: true };
 }
-function aiSeedCategories() {
-  const C = (builtin, name, nameHi, qs) => ({ id: uid('AC'), builtin, name, nameHi, enabled: true, questions: qs });
+/* Har game ke khaas sawal-jawab. Naya game jodo to yahan uski entry jod do;
+   entry na ho to aiGenericGameHelp() ke aam sawal apne aap jud jayenge. */
+function aiSeedGameHelp() {
+  const C = (game, name, nameHi, qs) => ({ game, name, nameHi,
+    questions: qs.map(x => Object.assign(x, { game, auto: true })) });
   return [
     C('bigsmall', 'BIG & SMALL', 'BIG और SMALL', [
       aiQ('How do I play BIG & SMALL?',
@@ -517,11 +553,41 @@ function aiSeedCategories() {
     ])
   ];
 }
+/* Naye game ke liye aam sawal-jawab - jab uske khaas sawal code me na likhe hon */
+function aiGenericGameHelp(game, name) {
+  return [
+    Object.assign(aiQ('How do I play ' + name + '?',
+      'Open ' + name + ' from the Home page, write your coins and follow the buttons on the game page. The rules are shown on the game page itself.',
+      name + ' कैसे खेलूं?',
+      'Home पेज से ' + name + ' खोलें, कॉइन लिखें और गेम पेज पर दिए बटन दबाएं। नियम गेम पेज पर ही लिखे होते हैं।'),
+      { game, auto: true }),
+    Object.assign(aiQ('How much do I win in ' + name + '?',
+      'The prize for winning ' + name + ' is shown on the game page before you play. Every game result is fair and no bet can change it.',
+      name + ' में जीतने पर कितना मिलता है?',
+      name + ' में जीतने का इनाम खेलने से पहले गेम पेज पर दिखता है। हर गेम का रिज़ल्ट फेयर होता है और कोई बेट उसे बदल नहीं सकती।'),
+      { game, auto: true })
+  ];
+}
+function aiGameHelpQuestions(game) {
+  const seed = aiSeedGameHelp().find(x => x.game === game);
+  if (seed) return seed.questions;
+  return aiGenericGameHelp(game, GAME_NAMES[game] || game);
+}
+function aiGameOrder(game) {
+  const order = aiSeedGameHelp().map(x => x.game);
+  const i = order.indexOf(game);
+  if (i >= 0) return i;
+  const j = Object.keys(GAME_NAMES).indexOf(game);
+  return j >= 0 ? 100 + j : 999;
+}
 function normalizeAiHelp() {
   if (!db.aiHelp || typeof db.aiHelp !== 'object' || !Array.isArray(db.aiHelp.categories))
-    db.aiHelp = { categories: aiSeedCategories() };
+    db.aiHelp = { categories: [] };
+  if (!db.aiHelp.seededGames || typeof db.aiHelp.seededGames !== 'object')
+    db.aiHelp.seededGames = {};
   for (const c of db.aiHelp.categories) {
     if (!c.id) c.id = uid('AC');
+    if (typeof c.builtin !== 'string') c.builtin = '';
     if (typeof c.name !== 'string') c.name = 'Topic';
     if (typeof c.nameHi !== 'string') c.nameHi = '';
     if (typeof c.enabled !== 'boolean') c.enabled = true;
@@ -532,6 +598,53 @@ function normalizeAiHelp() {
       if (typeof q.enabled !== 'boolean') q.enabled = true;
     }
   }
+  /* --- "Games" vishay: saare game ke sawal ek jagah --- */
+  const cats = db.aiHelp.categories;
+  let games = cats.find(c => c.builtin === 'games')
+    || cats.find(c => !c.builtin && c.name.trim().toLowerCase() === 'games') || null;
+  if (!games) {
+    games = { id: uid('AC'), builtin: 'games', name: 'Games', nameHi: 'गेम्स',
+      enabled: true, questions: [] };
+    cats.unshift(games);
+  }
+  games.builtin = 'games';
+  // purane alag-alag game vishay (updated7) Games me mila do; admin ke
+  // badle/mitaye sawal aur photo waise ke waise rahenge, kuch nahi mitega
+  for (const c of [...cats]) {
+    if (c === games) continue;
+    const isOldGameTopic = c.builtin && c.builtin !== 'games' &&
+      (GAME_NAMES[c.builtin] || aiSeedGameHelp().some(x => x.game === c.builtin));
+    const isExtraGames = c.builtin === 'games';
+    if (!isOldGameTopic && !isExtraGames) continue; // admin ka apna vishay - haath mat lagao
+    for (const q of c.questions) {
+      if (!q.game && isOldGameTopic) { q.game = c.builtin; q.auto = true; }
+      if (!c.enabled) q.enabled = false; // band vishay ke sawal band hi rahein
+      if (!games.questions.some(x => x.id === q.id)) games.questions.push(q);
+    }
+    // ye game pehle se tha - admin ne jo sawal mitaye, wo wapas nahi aayenge
+    if (isOldGameTopic) db.aiHelp.seededGames[c.builtin] = true;
+    cats.splice(cats.indexOf(c), 1);
+  }
+  /* --- naya game code me juda to uski help apne aap Games me --- */
+  const knownGames = [...new Set([...Object.keys(GAME_NAMES),
+    ...aiSeedGameHelp().map(x => x.game)])];
+  for (const game of knownGames) {
+    if (db.aiHelp.seededGames[game]) continue;
+    // sawal pehle se maujood hain (tag se) to dobara mat jodo
+    if (!games.questions.some(q => q.game === game)) {
+      const have = new Set(games.questions.map(q => q.q.trim().toLowerCase()));
+      for (const q of aiGameHelpQuestions(game))
+        if (!have.has(q.q.trim().toLowerCase())) games.questions.push(q);
+    }
+    db.aiHelp.seededGames[game] = true;
+  }
+  // Games sabse pehle, andar sawal game ke hisaab se lage hue;
+  // admin ke khud jode sawal (bina game tag) aakhir me, apne kram me
+  db.aiHelp.categories = [games, ...cats.filter(c => c !== games)];
+  games.questions = games.questions
+    .map((q, i) => ({ q, i }))
+    .sort((a, b) => (aiGameOrder(a.q.game) - aiGameOrder(b.q.game)) || (a.i - b.i))
+    .map(x => x.q);
 }
 function aiPublicCategories() {
   return db.aiHelp.categories.filter(c => c.enabled).map(c => ({
@@ -560,7 +673,8 @@ function aiMatchQuestion(text) {
     const catWords = new Set(aiTokens(c.name + ' ' + c.nameHi));
     for (const q of c.questions) {
       if (!q.enabled || !q.q) continue;
-      const qWords = new Set(aiTokens(q.q + ' ' + q.qHi));
+      const gameName = q.game ? ((aiSeedGameHelp().find(x => x.game === q.game) || {}).name || GAME_NAMES[q.game] || '') : '';
+      const qWords = new Set(aiTokens(q.q + ' ' + q.qHi + ' ' + gameName));
       let score = 0;
       for (const w of words) { if (qWords.has(w)) score += 2; else if (catWords.has(w)) score += 1; }
       if (score > bestScore) { bestScore = score; best = { category: c, question: q }; }
@@ -640,13 +754,13 @@ function settle() {
    Number Guess: pick 1-10, round result fixed before bets by HMAC with the
    server secret (same commitment pattern as BIG/SMALL), exact number pays
    10x total. No house edge, no admin result control or preview. */
+/* Naya game yahan jodo - on/off aur AI help ("Games" vishay) apne aap jud jayegi */
 const GAME_NAMES = { bigsmall: 'BIG & SMALL', coinflip: 'Coin Flip', dice: 'Dice Roll', numberguess: 'Number Guess', treasure: 'Treasure Box', tower: 'Tower Building', plinko: 'Plinko', rps: 'Rock Paper Scissors', mines: 'Mines', quizduel: 'Quiz Duel' };
 function gameOn(g) { return !!(db.gameEnabled && db.gameEnabled[g]); }
 function gamesStatus() {
-  return { bigsmall: gameOn('bigsmall'), coinflip: gameOn('coinflip'),
-    dice: gameOn('dice'), numberguess: gameOn('numberguess'), treasure: gameOn('treasure'),
-    tower: gameOn('tower'), plinko: gameOn('plinko'), rps: gameOn('rps'),
-    mines: gameOn('mines'), quizduel: gameOn('quizduel') };
+  const out = {};
+  for (const g of Object.keys(GAME_NAMES)) out[g] = gameOn(g);
+  return out;
 }
 function numberRoundInfo(at) {
   const t = at || now();
@@ -2877,17 +2991,33 @@ async function api(req, res, url) {
     if (needUser()) return;
     const amount = Math.floor(Number(body.amount));
     if (!amount || amount < 1) return sendJson(res, 400, { error: 'Enter a valid amount.' });
-    const r = { id: uid('REQ'), userId: user.id, username: displayName(user), amount,
+    const r = { id: uid('REQ'), kind: 'add', userId: user.id, username: displayName(user), amount,
       status: 'PENDING', at: now(), note: '' };
     db.requests.unshift(r);
     db.messages.push({ id: uid('M'), userId: user.id, from: 'user', at: now(), readByAdmin: false,
       text: 'Add Coin request ' + r.id + ': I would like ' + amount + ' T Coins.' });
+    const autoSent = pushRequestAutoMessage(user.id, 'add');
     saveDb();
-    return sendJson(res, 200, { ok: true, request: r });
+    return sendJson(res, 200, { ok: true, request: r, autoMessageSent: autoSent });
   }
   if (p === '/api/requests') {
     if (needUser()) return;
     return sendJson(res, 200, { requests: db.requests.filter(r => r.userId === user.id).slice(0, 30) });
+  }
+  if (p === '/api/tout-request' && req.method === 'POST') {
+    if (needUser()) return;
+    // galti se do baar tap ho jaye to ek hi request/message jaye (60 second)
+    const recent = db.requests.find(r => r.kind === 'tout' && r.userId === user.id &&
+      (now() - (r.at || 0)) < 60000);
+    if (recent) return sendJson(res, 200, { ok: true, request: recent, duplicate: true });
+    const r = { id: uid('REQ'), kind: 'tout', userId: user.id, username: displayName(user),
+      amount: 0, status: 'PENDING', at: now(), note: '' };
+    db.requests.unshift(r);
+    db.messages.push({ id: uid('M'), userId: user.id, from: 'user', at: now(), readByAdmin: false,
+      text: 'T Out Coin request ' + r.id + ': I want to talk about T Out Coin.' });
+    const autoSent = pushRequestAutoMessage(user.id, 'tout');
+    saveDb();
+    return sendJson(res, 200, { ok: true, request: r, autoMessageSent: autoSent });
   }
   if (p === '/api/chat' && req.method === 'GET') {
     if (needUser()) return;
@@ -3072,6 +3202,29 @@ async function api(req, res, url) {
       saveDb();
       return sendJson(res, 200, { ok: true, message: db.announcement, photo: db.announcementPhoto });
     }
+    if (p === '/api/admin/request-messages' && req.method === 'GET') {
+      return sendJson(res, 200, { add: db.requestMessages.add, tout: db.requestMessages.tout });
+    }
+    if (p === '/api/admin/request-messages' && req.method === 'POST') {
+      const kind = body.kind === 'tout' ? 'tout' : body.kind === 'add' ? 'add' : '';
+      if (!kind) return sendJson(res, 400, { error: 'kind add ya tout hona chahiye.' });
+      const c = db.requestMessages[kind];
+      if ('photo' in body) {
+        const photo = String(body.photo || '');
+        if (photo) {
+          const err = validatePhoto(photo, ANNOUNCE_PHOTO_MAX);
+          if (err) return sendJson(res, 400, { error: err });
+        }
+        c.photo = photo;
+      }
+      if ('message' in body) c.message = String(body.message || '').trim().slice(0, 1000);
+      if ('enabled' in body) c.enabled = !!body.enabled;
+      logAdmin('REQUEST_MESSAGE', (kind === 'add' ? 'Add T Coin' : 'T Out Coin') +
+        ' turant message ' + (c.enabled ? 'CHALU' : 'BAND') +
+        ', message ' + (c.message ? 'set' : 'khaali') + ', photo ' + (c.photo ? 'set' : 'khaali'));
+      saveDb();
+      return sendJson(res, 200, { ok: true, add: db.requestMessages.add, tout: db.requestMessages.tout });
+    }
     if (p === '/api/admin/instagram' && req.method === 'GET') {
       return sendJson(res, 200, { instagramUrl: db.instagramUrl || '' });
     }
@@ -3247,7 +3400,13 @@ async function api(req, res, url) {
       const r = db.requests.find(x => x.id === body.requestId);
       if (!r || r.status !== 'PENDING') return sendJson(res, 400, { error: 'Request not pending.' });
       const u = db.users.find(x => x.id === r.userId);
-      if (body.approve) {
+      if (r.kind === 'tout') {
+        r.status = body.approve ? 'APPROVED' : 'REJECTED';
+        db.messages.push({ id: uid('M'), userId: r.userId, from: 'admin', at: now(),
+          text: body.approve
+            ? 'Your T Out Coin request ' + r.id + ' is approved. Admin will talk with you here.'
+            : 'Your T Out Coin request ' + r.id + ' was not approved. Please chat with us for help.' });
+      } else if (body.approve) {
         r.status = 'APPROVED';
         if (u) credit(u, r.amount, 'ADD_COIN_REQUEST', 'Request ' + r.id + ' approved');
         db.messages.push({ id: uid('M'), userId: r.userId, from: 'admin', at: now(),
@@ -3260,7 +3419,7 @@ async function api(req, res, url) {
       r.note = String(body.note || '').slice(0, 200);
       if (r.note) db.messages.push({ id: uid('M'), userId: r.userId, from: 'admin', at: now(), text: 'Note: ' + r.note });
       logAdmin(body.approve ? 'REQUEST_APPROVE' : 'REQUEST_REJECT',
-        r.username + ' (' + r.userId + ') ' + r.amount + ' T Coins' + (r.note ? ' - ' + r.note : ''));
+        r.username + ' (' + r.userId + ') ' + (r.kind === 'tout' ? 'T Out Coin' : r.amount + ' T Coins') + (r.note ? ' - ' + r.note : ''));
       saveDb();
       return sendJson(res, 200, { ok: true, status: r.status });
     }
@@ -3310,7 +3469,10 @@ async function api(req, res, url) {
       const recentAi = db.messages.filter(m => m.from === 'ai' && !m.aiEscalated)
         .sort((a, b) => b.at - a.at).slice(0, 20)
         .map(m => ({ userId: m.userId, username: nameOf(m.userId), category: m.aiCategory || '', question: m.aiQuestion || '', at: m.at }));
-      return sendJson(res, 200, { categories: db.aiHelp.categories, waiting, recentAi,
+      const adminCats = db.aiHelp.categories.map(c => Object.assign({}, c, {
+        questions: c.questions.map(q => Object.assign({}, q,
+          { gameName: q.game ? (GAME_NAMES[q.game] || q.game) : '' })) }));
+      return sendJson(res, 200, { categories: adminCats, waiting, recentAi,
         aiAnsweredTotal: db.messages.filter(m => m.from === 'ai' && !m.aiEscalated).length,
         waitingTotal: db.messages.filter(m => m.needsAdmin).length });
     }
@@ -3340,6 +3502,8 @@ async function api(req, res, url) {
     if (p === '/api/admin/ai-help/category-delete' && req.method === 'POST') {
       const c = db.aiHelp.categories.find(x => x.id === body.id);
       if (!c) return sendJson(res, 404, { error: 'Vishay nahi mila.' });
+      if (c.builtin === 'games')
+        return sendJson(res, 400, { error: 'Games vishay apne aap banta hai, ise mita nahi sakte. Chaaaho to Band Karo dabaa do, user ko nahi dikhega.' });
       db.aiHelp.categories = db.aiHelp.categories.filter(x => x.id !== c.id);
       logAdmin('AI_CATEGORY_DELETE', c.name + ' (' + c.questions.length + ' sawal)');
       saveDb();

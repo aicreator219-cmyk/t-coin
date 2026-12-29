@@ -144,6 +144,23 @@ canvas{width:100%;height:auto;display:block}
       <div style="text-align:center"><img id="announcePreview" class="hidden" style="width:120px;height:120px;object-fit:cover;border-radius:16px;margin:0 auto 10px" alt=""></div>
       <div class="row"><button id="announceSave">Save Message &amp; Photo</button><button class="ghost" id="announceClear">Clear Message</button><button class="ghost" id="announcePhotoClear">Clear Photo</button></div>
     </div>
+    <div class="card"><h2>Add T Coin / T Out Coin - Turant Message</h2>
+      <p class="muted" style="margin-bottom:10px">User Add T Coin ya T Out Coin par click/request karega to request tumhare paas aayegi, aur saath hi yahan likha message (photo ho to photo bhi) turant user ki chat me chala jayega. Message khaali rakho ya band kar do to kuch nahi jayega.</p>
+      <h3>1. Add T Coin wala message</h3>
+      <textarea id="reqMsgAddText" maxlength="1000" placeholder="Add T Coin par click karne par user ko ye message jayega..."></textarea>
+      <p class="muted" style="margin-bottom:8px">Photo (chaaho to) - badi photo apne aap chhoti ho jayegi:</p>
+      <input type="file" id="reqMsgAddPhoto" accept="image/png,image/jpeg,image/webp,image/gif">
+      <div style="text-align:center"><img id="reqMsgAddPreview" class="hidden" style="width:120px;height:120px;object-fit:cover;border-radius:16px;margin:0 auto 10px" alt=""></div>
+      <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" id="reqMsgAddEnabled" style="width:auto"> Ye message CHALU hai (band karne par user ko nahi jayega)</label>
+      <div class="row"><button id="reqMsgAddSave" style="flex:1">Add T Coin Message Save Karo</button><button class="ghost" id="reqMsgAddPhotoClear">Photo Hatao</button></div>
+      <h3 style="margin-top:18px">2. T Out Coin wala message</h3>
+      <textarea id="reqMsgToutText" maxlength="1000" placeholder="T Out Coin par click karne par user ko ye message jayega..."></textarea>
+      <p class="muted" style="margin-bottom:8px">Photo (chaaho to) - badi photo apne aap chhoti ho jayegi:</p>
+      <input type="file" id="reqMsgToutPhoto" accept="image/png,image/jpeg,image/webp,image/gif">
+      <div style="text-align:center"><img id="reqMsgToutPreview" class="hidden" style="width:120px;height:120px;object-fit:cover;border-radius:16px;margin:0 auto 10px" alt=""></div>
+      <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" id="reqMsgToutEnabled" style="width:auto"> Ye message CHALU hai (band karne par user ko nahi jayega)</label>
+      <div class="row"><button id="reqMsgToutSave" style="flex:1">T Out Coin Message Save Karo</button><button class="ghost" id="reqMsgToutPhotoClear">Photo Hatao</button></div>
+    </div>
   </section>
 
   <section id="tab-users" class="hidden">
@@ -278,7 +295,8 @@ canvas{width:100%;height:auto;display:block}
       <h2>&#129302; AI Sawal-Jawab</h2>
       <div class="ai-step">
         <b>Kaise kaam karta hai:</b><br>
-        1. Pehle <b>Vishay</b> banao (jaise: Mines, Coin Flip).<br>
+        <b>Games</b> vishay apne aap bana hai - saare game ke sawal-jawab usi ke andar hain. Naya game add hoga to uski help bhi Games ke andar apne aap jud jayegi, tumhe kuch nahi karna.<br>
+        1. Baaki vishay tum khud banao.<br>
         2. Vishay ke andar <b>Sawal aur Jawab</b> jodo. Jawab me photo bhi laga sakte ho.<br>
         3. User Help chat me vishay chune ga, sawal dabaye ga, aur tumhara jawab (photo ke saath) uske paas chala jayega.<br>
         Coin aur membership ka sawal AI nahi batayega - wo seedha tumhare paas Support chat me aayega.
@@ -298,8 +316,8 @@ canvas{width:100%;height:auto;display:block}
       <p class="muted" style="margin-bottom:10px">Neeche saare vishay hain. Kisi vishay par "Sawal Dekho / Jodo" dabao, uske andar ke sawal khul jayenge.</p>
       <div id="aiCatList"></div>
       <div class="ai-label" id="aiCatFormTitle">Naya vishay banana hai? Naam likho:</div>
-      <input id="aiCatName" maxlength="60" placeholder="Vishay ka naam - jaise: Mines">
-      <input id="aiCatNameHi" maxlength="60" placeholder="Hindi me naam (chaaho to) - jaise: माइंस">
+      <input id="aiCatName" maxlength="60" placeholder="Vishay ka naam likho">
+      <input id="aiCatNameHi" maxlength="60" placeholder="Hindi me naam (chaaho to)">
       <button class="ai-big-btn" id="aiCatSave">&#10133; Naya Vishay Banao</button>
       <button class="ghost ai-big-btn hidden" id="aiCatCancel">Naam badalna band karo</button>
     </div>
@@ -384,7 +402,7 @@ $('logoutBtn').onclick = async () => { await post('/api/admin/logout'); location
 
 function showPanel(){
   $('loginView').classList.add('hidden'); $('panelView').classList.remove('hidden');
-  loadStats(); loadUsers(); loadRequests(); loadMemberships(); loadRefer(); loadBroadcasts(); loadThreads(); loadAnnouncement(); loadInstagram(); loadGame(); loadMore(); loadAiHelpAdmin();
+  loadStats(); loadUsers(); loadRequests(); loadMemberships(); loadRefer(); loadBroadcasts(); loadThreads(); loadAnnouncement(); loadRequestMessages(); loadInstagram(); loadGame(); loadMore(); loadAiHelpAdmin();
 }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on'));
@@ -494,6 +512,47 @@ $('announcePhotoClear').onclick = async () => {
     announcePhotoData = ''; $('announcePhoto').value=''; showAnnouncePreview(); toast('Photo cleared.'); }
   catch(e){ toast(e.message); }
 };
+
+/* Add T Coin / T Out Coin turant message */
+const reqMsgPhotoData = { add: '', tout: '' };
+function showReqMsgPreview(kind){
+  const img = $(kind === 'add' ? 'reqMsgAddPreview' : 'reqMsgToutPreview');
+  if(reqMsgPhotoData[kind]){ img.src = reqMsgPhotoData[kind]; img.classList.remove('hidden'); }
+  else { img.removeAttribute('src'); img.classList.add('hidden'); }
+}
+async function loadRequestMessages(){
+  try { const d = await api('/api/admin/request-messages');
+    for(const kind of ['add','tout']){
+      const c = d[kind] || {};
+      $(kind === 'add' ? 'reqMsgAddText' : 'reqMsgToutText').value = c.message || '';
+      $(kind === 'add' ? 'reqMsgAddEnabled' : 'reqMsgToutEnabled').checked = c.enabled !== false;
+      reqMsgPhotoData[kind] = c.photo || ''; showReqMsgPreview(kind);
+    }
+  } catch(e){}
+}
+async function saveRequestMessage(kind){
+  try {
+    await post('/api/admin/request-messages', { kind,
+      message: $(kind === 'add' ? 'reqMsgAddText' : 'reqMsgToutText').value,
+      photo: reqMsgPhotoData[kind],
+      enabled: $(kind === 'add' ? 'reqMsgAddEnabled' : 'reqMsgToutEnabled').checked });
+    toast((kind === 'add' ? 'Add T Coin' : 'T Out Coin') + ' message save ho gaya.');
+  } catch(e){ toast(e.message); }
+}
+for(const kind of ['add','tout']){
+  $(kind === 'add' ? 'reqMsgAddPhoto' : 'reqMsgToutPhoto').addEventListener('change', async (ev) => {
+    const f = ev.target.files[0]; if(!f) return;
+    try { reqMsgPhotoData[kind] = await compressPhoto(f, 400, 450*1024); showReqMsgPreview(kind);
+      toast('Photo taiyaar hai. Save dabane par lag jayegi.'); }
+    catch(e){ toast(e.message); ev.target.value=''; }
+  });
+  $(kind === 'add' ? 'reqMsgAddSave' : 'reqMsgToutSave').onclick = () => saveRequestMessage(kind);
+  $(kind === 'add' ? 'reqMsgAddPhotoClear' : 'reqMsgToutPhotoClear').onclick = () => {
+    reqMsgPhotoData[kind] = '';
+    $(kind === 'add' ? 'reqMsgAddPhoto' : 'reqMsgToutPhoto').value = '';
+    showReqMsgPreview(kind); toast('Photo hata di. Save dabane par pakka hoga.');
+  };
+}
 
 /* Instagram channel link: save hote hi user ke gole par wahi link lag jata hai */
 function showInstaCurrent(url){
@@ -711,7 +770,7 @@ async function loadRequests(){
   try {
     const d = await api('/api/admin/requests');
     $('reqList').innerHTML = d.requests.length ? d.requests.map(r =>
-      '<div><span><strong>'+esc(r.username)+'</strong> ('+r.userId+') wants <strong>'+r.amount+' T Coins</strong> '+
+      '<div><span><strong>'+esc(r.username)+'</strong> ('+r.userId+') '+(r.kind==='tout' ? '<strong>T Out Coin request</strong>' : 'wants <strong>'+r.amount+' T Coins</strong>')+' '+
       '<span class="pill '+(r.status==='PENDING'?'pend':r.status==='APPROVED'?'ok':'no')+'">'+r.status+'</span><br>'+
       '<span class="muted">'+r.id+' &middot; '+when(r.at)+(r.note?' &middot; Note: '+esc(r.note):'')+'</span></span>'+
       (r.status==='PENDING'
@@ -724,7 +783,7 @@ async function loadRequests(){
 window.reqAction = async (requestId, approve) => {
   const note = prompt(approve ? 'Note for user (optional):' : 'Reason / note for user (optional):', '') || '';
   try { await post('/api/admin/request-action', {requestId, approve, note});
-    toast(approve ? 'Approved. Coins added.' : 'Rejected.'); loadRequests(); loadStats();
+    toast(approve ? 'Approved.' : 'Rejected.'); loadRequests(); loadStats();
   } catch(e){ toast(e.message); }
 };
 
@@ -942,12 +1001,13 @@ function renderAiCatsAdmin(){
     '<div class="ai-cat-row' + (c.enabled ? '' : ' ai-off') + '">' +
     '<span class="ai-name">' + esc(c.name) + (c.nameHi ? ' / ' + esc(c.nameHi) : '') + '</span> ' +
     '<span class="pill ' + (c.enabled ? 'ok' : 'no') + '">' + (c.enabled ? 'CHALU' : 'BAND') + '</span>' +
+    (c.builtin === 'games' ? ' <span class="pill ok">APNE AAP BANA - SAARE GAME ANDAR</span>' : '') +
     '<div class="muted" style="margin-top:4px">Is vishay me ' + c.questions.length + ' sawal hain</div>' +
     '<div class="ai-btns">' +
     '<button onclick="aiOpenCat(\'' + c.id + '\')">&#128221; Sawal Dekho / Jodo</button>' +
     '<button class="ghost" onclick="aiEditCat(\'' + c.id + '\')">Naam Badlo</button>' +
     '<button class="ghost" onclick="aiToggleCat(\'' + c.id + '\',' + (c.enabled ? 'false' : 'true') + ')">' + (c.enabled ? 'Band Karo' : 'Chalu Karo') + '</button>' +
-    '<button class="red" onclick="aiDeleteCat(\'' + c.id + '\')">Mitao</button>' +
+    (c.builtin === 'games' ? '' : '<button class="red" onclick="aiDeleteCat(\'' + c.id + '\')">Mitao</button>') +
     '</div></div>').join('')
     : '<p class="muted">Abhi koi vishay nahi hai. Neeche naam likh kar pehla vishay banao.</p>';
 }
@@ -966,6 +1026,7 @@ function renderAiQuestionsAdmin(){
     '<div class="ai-q-row' + (q.enabled ? '' : ' ai-off') + '">' +
     '<span class="ai-name">Sawal: ' + esc(q.q) + '</span> ' +
     '<span class="pill ' + (q.enabled ? 'ok' : 'no') + '">' + (q.enabled ? 'CHALU' : 'BAND') + '</span>' +
+    (q.gameName ? ' <span class="pill ok">' + esc(q.gameName) + '</span>' : '') +
     '<div class="ai-ans"><b>Jawab:</b> ' + esc(q.a) + '</div>' +
     (q.photo ? '<img class="ai-thumb" src="' + q.photo + '" alt="" onclick="showPhotoFull(this.src)">' : '') +
     '<div class="ai-btns">' +
