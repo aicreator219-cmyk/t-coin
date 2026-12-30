@@ -3839,6 +3839,9 @@ const PWA_MANIFEST = JSON.stringify({
   short_name: 'T COIN',
   description: 'T COIN - Fair Game Play. BIG & SMALL, Mines, Quiz Duel, Chicken Road aur 11 games khelo, coin kamao.',
   lang: 'en',
+  id: '/',
+  prefer_related_applications: false,
+  categories: ['games', 'entertainment'],
   start_url: '/',
   scope: '/',
   display: 'standalone',
@@ -3852,8 +3855,11 @@ const PWA_MANIFEST = JSON.stringify({
   ]
 });
 const PWA_SW = [
-  "const CACHE = 'tcoin-pwa-v1';",
-  "self.addEventListener('install', function(e){ self.skipWaiting(); });",
+  "const CACHE = 'tcoin-pwa-v2';",
+  "self.addEventListener('install', function(e){ e.waitUntil((async function(){",
+  "  try { const c = await caches.open(CACHE); await c.addAll(['/', '/icon-192.png', '/icon-512.png']); } catch (err) {}",
+  "  await self.skipWaiting();",
+  "})()); });",
   "self.addEventListener('activate', function(e){ e.waitUntil((async function(){",
   "  const keys = await caches.keys();",
   "  await Promise.all(keys.filter(function(k){ return k !== CACHE; }).map(function(k){ return caches.delete(k); }));",
