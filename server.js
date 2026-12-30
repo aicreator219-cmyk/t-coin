@@ -47,6 +47,7 @@ function normalizeDb() {
     if (typeof db.gameEnabled[g] !== 'boolean') db.gameEnabled[g] = true;
   db.towerSessions = Array.isArray(db.towerSessions) ? db.towerSessions : [];
   db.minesSessions = Array.isArray(db.minesSessions) ? db.minesSessions : [];
+  db.chickenSessions = Array.isArray(db.chickenSessions) ? db.chickenSessions : [];
   db.quizQueue = Array.isArray(db.quizQueue) ? db.quizQueue : [];
   db.quizMatches = Array.isArray(db.quizMatches) ? db.quizMatches : [];
   db.quizRecent = Array.isArray(db.quizRecent) ? db.quizRecent : [];
@@ -539,9 +540,9 @@ function aiSeedGameHelp() {
     ]),
     C('quizduel', 'Quiz Duel', 'क्विज़ डुएल', [
       aiQ('How do I play Quiz Duel?',
-        'Quiz Duel is an online game with another player. Write your coins and join. When a player is found, both get the same question with 4 options and 10 seconds to answer.',
+        'Quiz Duel is an online game with another player. Write your coins and join. When a player is found, both get the same question with 4 options and 15 seconds to answer.',
         'क्विज़ डुएल कैसे खेलूं?',
-        'क्विज़ डुएल दूसरे खिलाड़ी के साथ ऑनलाइन गेम है। कॉइन लिखें और जुड़ें। खिलाड़ी मिलते ही दोनों को एक ही सवाल, 4 विकल्प और जवाब के लिए 10 सेकंड मिलते हैं।'),
+        'क्विज़ डुएल दूसरे खिलाड़ी के साथ ऑनलाइन गेम है। कॉइन लिखें और जुड़ें। खिलाड़ी मिलते ही दोनों को एक ही सवाल, 4 विकल्प और जवाब के लिए 15 सेकंड मिलते हैं।'),
       aiQ('How much do I win in Quiz Duel?',
         'Both players put equal coins. The first correct answer wins both stakes - 2x total. If both answer wrong or time ends, both lose their coins.',
         'क्विज़ डुएल में जीतने पर कितना मिलता है?',
@@ -550,6 +551,20 @@ function aiSeedGameHelp() {
         'No coin is taken while you wait. If no player is active, you will see "No player is active right now" and your coins stay safe.',
         'क्विज़ डुएल में कोई खिलाड़ी न मिले तो क्या होगा?',
         'इंतज़ार के समय कोई कॉइन नहीं कटता। कोई खिलाड़ी न हो तो "No player is active right now" दिखेगा और आपके कॉइन सुरक्षित रहेंगे।')
+    ]),
+    C('chicken', 'Chicken Road', 'चिकन रोड', [
+      aiQ('How do I play Chicken Road?',
+        'Write your coins and start. Tap STEP FORWARD to cross one road lane at a time. Every lane you cross raises your prize. Tap COLLECT any time to take your prize into your T Out Coin Wallet. If a car hits the chicken, your entry coins are lost.',
+        'चिकन रोड कैसे खेलूं?',
+        'कॉइन लिखें और शुरू करें। आगे बढ़ें दबाकर मुर्गी को एक-एक सड़क पट्टी पार कराएं। हर पट्टी पार करने पर इनाम बढ़ता है। कभी भी COLLECT दबाकर इनाम अपने T Out Coin Wallet में ले सकते हैं। गाड़ी से टकराई तो एंट्री कॉइन चले जाएंगे।'),
+      aiQ('How much do I win in Chicken Road?',
+        'Lane 1 = 1.2x, lane 2 = 1.5x, lane 3 = 2x, lane 4 = 2.7x, lane 5 = 3.8x, lane 6 = 5.5x, lane 7 = 8x, lane 8 = 12x, lane 9 = 18x, lane 10 = 28x. The full prize table is shown on the Chicken Road page.',
+        'चिकन रोड में जीतने पर कितना मिलता है?',
+        'पट्टी 1 = 1.2x, पट्टी 2 = 1.5x, पट्टी 3 = 2x, पट्टी 4 = 2.7x, पट्टी 5 = 3.8x, पट्टी 6 = 5.5x, पट्टी 7 = 8x, पट्टी 8 = 12x, पट्टी 9 = 18x, पट्टी 10 = 28x। पूरी इनाम तालिका चिकन रोड पेज पर दिखती है।'),
+      aiQ('What happens if a car hits the chicken?',
+        'The game ends and your entry coins are lost. Collect your prize at the right time before that.',
+        'गाड़ी मुर्गी से टकरा जाए तो क्या होगा?',
+        'गेम ख़त्म हो जाएगा और एंट्री कॉइन चले जाएंगे। उससे पहले सही समय पर अपना इनाम ले लें।')
     ])
   ];
 }
@@ -637,6 +652,13 @@ function normalizeAiHelp() {
         if (!have.has(q.q.trim().toLowerCase())) games.questions.push(q);
     }
     db.aiHelp.seededGames[game] = true;
+  }
+  // Quiz Duel ka time 10 se 15 second hua: pehle se bane auto sawal bhi badal do
+  for (const q of games.questions) {
+    if (q.game === 'quizduel' && q.auto) {
+      q.a = q.a.replace('10 seconds to answer', '15 seconds to answer');
+      q.aHi = q.aHi.replace('10 सेकंड', '15 सेकंड');
+    }
   }
   // Games sabse pehle, andar sawal game ke hisaab se lage hue;
   // admin ke khud jode sawal (bina game tag) aakhir me, apne kram me
@@ -755,7 +777,7 @@ function settle() {
    server secret (same commitment pattern as BIG/SMALL), exact number pays
    10x total. No house edge, no admin result control or preview. */
 /* Naya game yahan jodo - on/off aur AI help ("Games" vishay) apne aap jud jayegi */
-const GAME_NAMES = { bigsmall: 'BIG & SMALL', coinflip: 'Coin Flip', dice: 'Dice Roll', numberguess: 'Number Guess', treasure: 'Treasure Box', tower: 'Tower Building', plinko: 'Plinko', rps: 'Rock Paper Scissors', mines: 'Mines', quizduel: 'Quiz Duel' };
+const GAME_NAMES = { bigsmall: 'BIG & SMALL', coinflip: 'Coin Flip', dice: 'Dice Roll', numberguess: 'Number Guess', treasure: 'Treasure Box', tower: 'Tower Building', plinko: 'Plinko', rps: 'Rock Paper Scissors', mines: 'Mines', quizduel: 'Quiz Duel', chicken: 'Chicken Road' };
 function gameOn(g) { return !!(db.gameEnabled && db.gameEnabled[g]); }
 function gamesStatus() {
   const out = {};
@@ -818,14 +840,15 @@ function gameStats() {
     pl = db.plays.filter(x => x.game === 'plinko'),
     rp = db.plays.filter(x => x.game === 'rps'),
     mn = db.plays.filter(x => x.game === 'mines'),
-    qz = db.plays.filter(x => x.game === 'quizduel');
+    qz = db.plays.filter(x => x.game === 'quizduel'),
+    ch = db.plays.filter(x => x.game === 'chicken');
   const mk = arr => ({ plays: arr.length,
     today: arr.filter(x => istDate(x.at) === today).length,
     entered: sum(arr, x => x.amount),
     paidOut: sum(arr.filter(x => x.settled !== false), x => x.payout || 0) });
   return { bigsmall: Object.assign(mk(bs), { rounds: new Set(bs.map(x => x.roundId)).size }),
     coinflip: mk(cf), dice: mk(dc), treasure: mk(tb), tower: mk(tw), plinko: mk(pl), rps: mk(rp),
-    mines: mk(mn), quizduel: mk(qz),
+    mines: mk(mn), quizduel: mk(qz), chicken: mk(ch),
     numberguess: Object.assign(mk(ng), { rounds: new Set(ng.map(x => x.roundId)).size }) };
 }
 
@@ -939,8 +962,65 @@ function finishMines(user, sess, payout, reason, bombCell) {
     amount: sess.amount, won, payout, balance: user.balance };
 }
 
+
+/* ---------- Chicken Road ----------
+   10 road lanes. Tap STEP FORWARD to cross one lane; every lane raises the
+   multiplier (table below, shown on the game page). Collect any time to
+   lock the prize into the T Out Coin Wallet; a car hit loses the entry.
+   Fair: survival chance of each step = previous multiplier / next
+   multiplier, so the expected payout equals the entry at every lane.
+   The hit/safe result is decided on the server (crypto random) at step
+   time - the client only sends the step token, never a result. The token
+   rotates every step, so a double tap / retry cannot cross two lanes. */
+const CHICKEN_MULTS = [1.2, 1.5, 2, 2.7, 3.8, 5.5, 8, 12, 18, 28];
+function chickenMult(step) { return step <= 0 ? 1 : CHICKEN_MULTS[Math.min(step, 10) - 1]; }
+function chickenPayout(sess) {
+  return sess.step <= 0 ? sess.amount : Math.floor(sess.amount * chickenMult(sess.step));
+}
+function publicChicken(sess) {
+  const step = sess.step;
+  return { sessionId: sess.id, amount: sess.amount, step, maxStep: 10,
+    multNow: chickenMult(step), payoutNow: chickenPayout(sess),
+    nextMult: step < 10 ? CHICKEN_MULTS[step] : null,
+    nextPayout: step < 10 ? Math.floor(sess.amount * CHICKEN_MULTS[step]) : null,
+    mults: CHICKEN_MULTS, stepToken: sess.stepToken };
+}
+function finishChicken(user, sess, payout, reason) {
+  db.chickenSessions = db.chickenSessions.filter(x => x.id !== sess.id);
+  const won = payout > sess.amount;
+  db.plays.unshift({ id: uid('G'), userId: user.id, game: 'chicken', sessionId: sess.id,
+    pick: sess.step + ' lanes crossed', result: reason,
+    amount: sess.amount, won, payout, settled: true,
+    requestId: sess.requestId || '', at: now() });
+  pruneGameRecords();
+  user.totalRounds = (user.totalRounds || 0) + 1;
+  user.xp = (user.xp || 0) + 10;
+  if (payout > 0) {
+    if (won) { user.totalWins = (user.totalWins || 0) + 1; user.xp += 15; }
+    credit(user, payout, won ? 'GAME_WIN' : 'GAME_DRAW',
+      'Chicken Road - ' + sess.step + ' lanes crossed, ' + chickenMult(sess.step) + 'x', !won);
+  } else {
+    addTx(user, 0, 'GAME_LOSE', 'Chicken Road - car hit on lane ' + (sess.step + 1));
+  }
+  markPlayed(user);
+  saveDb();
+  return { ok: true, game: 'chicken', finished: true, reason,
+    step: sess.step, maxStep: 10, mult: chickenMult(sess.step),
+    amount: sess.amount, won, payout, balance: user.balance };
+}
+function chickenFinishedResult(user, sessionId) {
+  // duplicate collect/step retry after finish: same result, no double credit
+  const play = db.plays.find(x => x.userId === user.id && x.game === 'chicken' &&
+    x.sessionId && x.sessionId === sessionId);
+  if (!play) return null;
+  const step = parseInt(play.pick, 10) || 0;
+  return { ok: true, game: 'chicken', finished: true, duplicate: true,
+    reason: play.result, step, maxStep: 10, mult: chickenMult(step),
+    amount: play.amount, won: play.won, payout: play.payout, balance: user.balance };
+}
+
 /* ---------- Quiz Duel (online only, no single player, no mic) ----------
-   Two online players, equal coins, one GK question, 4 options, 10 seconds
+   Two online players, equal coins, one GK question, 4 options, 15 seconds
    on the server clock. Both correct: the faster correct answer wins both
    stakes. One correct: that player wins. Both wrong / timeout: both stakes
    are lost, nobody gets them. Coins are deducted only when a match starts,
@@ -1954,7 +2034,7 @@ function getQuizBank() {
   });
   return quizBank;
 }
-const QUIZ_WAIT_MS = 20000, QUIZ_TIME_MS = 10000;
+const QUIZ_WAIT_MS = 20000, QUIZ_TIME_MS = 15000; // answer time: 15 seconds
 function quizCleanup() {
   const t = now();
   db.quizQueue = (db.quizQueue || []).filter(x => x.expiresAt > t &&
@@ -2755,6 +2835,68 @@ async function api(req, res, url) {
     return sendJson(res, 200, finishMines(user, sess, minesPayout(sess), 'Collected'));
   }
 
+
+  /* ---------- Chicken Road ---------- */
+  if (p === '/api/chicken/state') {
+    if (needUser()) return;
+    const sess = db.chickenSessions.find(x => x.userId === user.id);
+    return sendJson(res, 200, { active: sess ? publicChicken(sess) : null, balance: user.balance });
+  }
+  if (p === '/api/chicken/start' && req.method === 'POST') {
+    if (needUser()) return;
+    if (!gameOn('chicken')) return sendJson(res, 400, { error: 'Server Down \u2014 Play Next Game' });
+    const existing = db.chickenSessions.find(x => x.userId === user.id);
+    if (existing) return sendJson(res, 200, { ok: true, resumed: true,
+      chicken: publicChicken(existing), balance: user.balance });
+    const amount = Math.floor(Number(body.amount));
+    if (!amount || amount < 1) return sendJson(res, 400, { error: 'Minimum amount is 1 T Coin.' });
+    if (amount > user.balance) return sendJson(res, 400, { error: 'Not enough T Coins in your wallet.' });
+    debitGame(user, amount, 'GAME_BET', 'Chicken Road - cross 10 lanes');
+    const sess = { id: uid('CH'), userId: user.id, amount, step: 0,
+      stepToken: crypto.randomBytes(12).toString('hex'),
+      requestId: String(body.requestId || '').slice(0, 64), at: now() };
+    db.chickenSessions.push(sess);
+    saveDb();
+    return sendJson(res, 200, { ok: true, chicken: publicChicken(sess), balance: user.balance });
+  }
+  if (p === '/api/chicken/step' && req.method === 'POST') {
+    if (needUser()) return;
+    const sess = db.chickenSessions.find(x => x.id === String(body.sessionId || '') && x.userId === user.id);
+    if (!sess) {
+      const done = chickenFinishedResult(user, String(body.sessionId || ''));
+      if (done) return sendJson(res, 200, done);
+      return sendJson(res, 400, { error: 'No active Chicken Road game. Start a new game.' });
+    }
+    // double tap / retry with an old token: do not cross another lane
+    if (String(body.stepToken || '') !== sess.stepToken)
+      return sendJson(res, 200, { ok: true, duplicate: true,
+        chicken: publicChicken(sess), balance: user.balance });
+    const prevMult = chickenMult(sess.step);
+    const nextMult = CHICKEN_MULTS[sess.step];
+    // fair survival chance = prevMult / nextMult, decided on the server
+    const safe = crypto.randomInt(100000) < Math.round(100000 * prevMult / nextMult);
+    sess.stepToken = crypto.randomBytes(12).toString('hex');
+    if (!safe)
+      return sendJson(res, 200, finishChicken(user, sess, 0, 'Car hit'));
+    sess.step += 1;
+    if (sess.step >= 10)
+      return sendJson(res, 200, finishChicken(user, sess, chickenPayout(sess), 'All 10 lanes crossed'));
+    saveDb();
+    return sendJson(res, 200, { ok: true, safe: true,
+      chicken: publicChicken(sess), balance: user.balance });
+  }
+  if (p === '/api/chicken/collect' && req.method === 'POST') {
+    if (needUser()) return;
+    const sess = db.chickenSessions.find(x => x.id === String(body.sessionId || '') && x.userId === user.id);
+    if (!sess) {
+      const done = chickenFinishedResult(user, String(body.sessionId || ''));
+      if (done) return sendJson(res, 200, done);
+      return sendJson(res, 400, { error: 'No active Chicken Road game. Start a new game.' });
+    }
+    return sendJson(res, 200, finishChicken(user, sess, chickenPayout(sess),
+      sess.step > 0 ? 'Collected' : 'Cancelled - coins back'));
+  }
+
   /* ---------- Quiz Duel (online only) ---------- */
   if (p === '/api/quiz/state') {
     if (needUser()) return;
@@ -2868,7 +3010,8 @@ async function api(req, res, url) {
       plinko: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'plinko')).slice(0, 10).map(playRow),
       rps: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'rps')).slice(0, 10).map(playRow),
       mines: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'mines')).slice(0, 10).map(playRow),
-      quizduel: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'quizduel')).slice(0, 10).map(playRow)
+      quizduel: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'quizduel')).slice(0, 10).map(playRow),
+      chicken: byAt(db.plays.filter(x => x.userId === user.id && x.game === 'chicken')).slice(0, 10).map(playRow)
     };
     return sendJson(res, 200, { gameHistory,
       predictions: db.predictions.filter(x => x.userId === user.id).slice(0, 50)
@@ -3148,6 +3291,7 @@ async function api(req, res, url) {
       db.plays = (db.plays || []).filter(x => x.userId !== u.id);
       db.towerSessions = (db.towerSessions || []).filter(x => x.userId !== u.id);
       db.minesSessions = (db.minesSessions || []).filter(x => x.userId !== u.id);
+      db.chickenSessions = (db.chickenSessions || []).filter(x => x.userId !== u.id);
       db.quizQueue = (db.quizQueue || []).filter(x => x.userId !== u.id);
       db.messages = db.messages.filter(x => x.userId !== u.id);
       db.notifications = (db.notifications || []).filter(x => x.userId !== u.id);
@@ -3693,7 +3837,7 @@ const PWA_ICON_MASKABLE = 'iVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAMAAADDpiTIAAABIFBMV
 const PWA_MANIFEST = JSON.stringify({
   name: 'T COIN',
   short_name: 'T COIN',
-  description: 'T COIN - Fair Game Play. BIG & SMALL, Mines, Quiz Duel aur 10 games khelo, coin kamao.',
+  description: 'T COIN - Fair Game Play. BIG & SMALL, Mines, Quiz Duel, Chicken Road aur 11 games khelo, coin kamao.',
   lang: 'en',
   start_url: '/',
   scope: '/',
