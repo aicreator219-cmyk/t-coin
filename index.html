@@ -2176,6 +2176,13 @@ body .ghost.liquid-btn::after,body button.liquid-btn::after,
       <h2>&#127873; Bonus</h2>
       <p class="muted">All your bonuses in one place. New bonuses will keep adding here.</p>
       <div class="bonus-item">
+        <h3>&#127873; Gift Code Redeem</h3>
+        <p class="muted">Got a gift code? Enter it here and T Coins will be added to your Simple Wallet. One code works only one time.</p>
+        <input id="giftCodeInput" placeholder="Enter gift code" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase">
+        <button class="btn liquid-btn liquid-gold" id="giftRedeemBtn" style="margin-top:8px">Redeem</button>
+        <p class="center" id="giftRedeemMsg" style="margin-top:10px;font-weight:700"></p>
+      </div>
+      <div class="bonus-item">
         <h3>Refer Bonus</h3>
         <p class="muted">Friend plays 5 games = <strong>+20 T Coins</strong>. 10 completed refers = <strong>+50 T Coins gift</strong>. Detail below.</p>
       </div>
@@ -2617,6 +2624,21 @@ $('bonusClaimDay').onclick = async () => {
   try { await post('/api/claim-five-day'); toast('+10 T Coins added.'); celebrate(10); refreshMe(); }
   catch(e){ toast(e.message); }
 };
+$('giftRedeemBtn').onclick = async () => {
+  const code = $('giftCodeInput').value.trim();
+  const msg = $('giftRedeemMsg');
+  if(!code){ msg.style.color = '#D94A50'; msg.textContent = 'Enter a gift code first.'; return; }
+  const btn = $('giftRedeemBtn'); btn.disabled = true;
+  try {
+    const d = await post('/api/gift-code/redeem', {code});
+    $('giftCodeInput').value = '';
+    msg.style.color = '#188B59';
+    msg.textContent = '+' + d.amount + ' T Coins added to your Simple Wallet.';
+    toast('+' + d.amount + ' T Coins added.'); celebrate(d.amount); refreshMe();
+  } catch(e){ msg.style.color = '#D94A50'; msg.textContent = e.message; toast(e.message); }
+  btn.disabled = false;
+};
+$('giftCodeInput').addEventListener('keydown', e => { if(e.key === 'Enter') $('giftRedeemBtn').click(); });
 $('bonusScratchGo').onclick = () => { showMainPage('home');
   setTimeout(() => { const el = $('scratchCard'); if(el) el.scrollIntoView({behavior:'smooth'}); }, 80); };
 $('claimDay').onclick = async () => {
@@ -4446,6 +4468,11 @@ const I18N_HI = {
 'Choose coins and start building.':'कॉइन चुनें और बिल्डिंग शुरू करें।','Ready. Tap DROP BALL to play.':'तैयार। खेलने के लिए गेंद गिराएं दबाएं।',
 'Tower':'टावर','Drop':'गेंद गिराएं',
 'Daily Scratch Card':'रोज़ का स्क्रैच कार्ड','Refer & Bonus':'रेफर और बोनस','Bonus':'बोनस',
+'Gift Code Redeem':'गिफ्ट कोड रिडीम','Redeem':'रिडीम करें','Enter gift code':'गिफ्ट कोड लिखें',
+'Got a gift code? Enter it here and T Coins will be added to your Simple Wallet. One code works only one time.':'गिफ्ट कोड मिला है? यहां लिखें, T Coins आपके Simple Wallet में जुड़ जाएंगे। एक कोड सिर्फ़ एक बार चलेगा।',
+'Enter a gift code first.':'पहले गिफ्ट कोड लिखें।',
+'This code has already been used.':'यह कोड पहले ही इस्तेमाल हो चुका है।',
+'This gift code is not valid. Check the code and try again.':'यह गिफ्ट कोड सही नहीं है। कोड देखकर फिर कोशिश करें।',
 'All your bonuses in one place. New bonuses will keep adding here.':'आपके सारे बोनस एक जगह। नए बोनस यहां जुड़ते रहेंगे।',
 'Refer Bonus':'रेफर बोनस','Play Streak Bonus':'लगातार खेलने का बोनस','Win Streak Bonus':'जीत की लड़ी का बोनस',
 'Go to Scratch Card':'स्क्रैच कार्ड पर जाएं','Rock Paper Scissors':'पत्थर कागज़ कैंची',

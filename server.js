@@ -48,6 +48,7 @@ function normalizeDb() {
   db.towerSessions = Array.isArray(db.towerSessions) ? db.towerSessions : [];
   db.minesSessions = Array.isArray(db.minesSessions) ? db.minesSessions : [];
   db.chickenSessions = Array.isArray(db.chickenSessions) ? db.chickenSessions : [];
+  db.giftCodes = Array.isArray(db.giftCodes) ? db.giftCodes : [];
   db.quizQueue = Array.isArray(db.quizQueue) ? db.quizQueue : [];
   db.quizMatches = Array.isArray(db.quizMatches) ? db.quizMatches : [];
   db.quizRecent = Array.isArray(db.quizRecent) ? db.quizRecent : [];
@@ -93,6 +94,18 @@ function makeReferCode(seen) {
   do {
     code = 'TC';
     for (let i = 0; i < 6; i++) code += chars[crypto.randomInt(chars.length)];
+  } while (seen && seen.has(code));
+  return code;
+}
+/* Gift code: TCOIN-XXXX-XXXX, andaza na lage aisa random. Ek code sirf
+   ek baar redeem hota hai. Code admin panel me history me kabhi nahi
+   dikhta - generate ke samay ek baar dikhta hai, bas. */
+function makeGiftCode(seen) {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  do {
+    const part = () => { let s = ''; for (let i = 0; i < 4; i++) s += chars[crypto.randomInt(chars.length)]; return s; };
+    code = 'TCOIN-' + part() + '-' + part();
   } while (seen && seen.has(code));
   return code;
 }
@@ -296,7 +309,7 @@ function notify(userId, title, text, type) {
    and play bonuses, welcome and scratch coins stay in history + the on-screen
    wallet popup only - no bell notification. Refer/membership/admin/broadcast
    events send their own notify() calls. */
-const BELL_CREDIT_TYPES = { ADMIN_CREDIT: 1, ADD_COIN_REQUEST: 1, MEMBERSHIP_CLAIM: 1, ALL_BONUS: 1 };
+const BELL_CREDIT_TYPES = { ADMIN_CREDIT: 1, ADD_COIN_REQUEST: 1, MEMBERSHIP_CLAIM: 1, ALL_BONUS: 1, GIFT_CODE: 1 };
 const TOUT_CREDIT_TYPES = { GAME_WIN: 1, GAME_DRAW: 1, MEMBERSHIP_CLAIM: 1, LEGEND_BONUS: 1, STREAK_BONUS: 1 };
 function credit(user, amount, type, description, silent) {
   ensureWallet(user);
@@ -3125,6 +3138,19 @@ async function api(req, res, url) {
     return sendJson(res, 200, { ok: true, segment, amount,
       spinsAvailable: user.referSpins, balance: user.balance });
   }
+  if (p === '/api/gift-code/redeem' && req.method === 'POST') {
+    if (needUser()) return;
+    const code = String(body.code || '').trim().toUpperCase().replace(/\s+/g, '');
+    if (!code) return sendJson(res, 400, { error: 'Enter a gift code first.' });
+    const gc = (db.giftCodes || []).find(x => x.code === code);
+    if (!gc) return sendJson(res, 400, { error: 'This gift code is not valid. Check the code and try again.' });
+    if (gc.used) return sendJson(res, 400, { error: 'This code has already been used.' });
+    gc.used = true; gc.usedBy = user.id; gc.usedAt = now();
+    credit(user, gc.amount, 'GIFT_CODE', 'Gift code redeemed');
+    saveDb();
+    return sendJson(res, 200, { ok: true, amount: gc.amount,
+      balance: user.balance, simpleBalance: user.simpleBalance, toutBalance: user.toutBalance });
+  }
   if (p === '/api/leaderboard') {
     const top = [...db.users].sort((a, b) => b.balance - a.balance).slice(0, 20)
       .map((u, i) => { const m = membershipInfo(u); return { rank: i + 1, username: displayName(u), balance: u.balance, totalWins: u.totalWins || 0, badge: badgeInfo(u).badge, membership: m ? m.level : null, tier: m ? m.tier : null, photo: u.photo || '' }; });
@@ -3254,6 +3280,27 @@ async function api(req, res, url) {
       logAdmin('BONUS_ALL', amount + ' T Coins to ' + count + ' users - ' + reason);
       saveDb();
       return sendJson(res, 200, { ok: true, amount, count, total: amount * count });
+    }
+    if (p === '/api/admin/gift-codes/generate' && req.method === 'POST') {
+      const amount = Math.floor(Number(body.amount));
+      const count = Math.floor(Number(body.count));
+      if (!amount || amount < 1 || amount > 100000)
+        return sendJson(res, 400, { error: 'Enter gift code value (1 to 100000 T Coins).' });
+      if (!count || count < 1 || count > 500)
+        return sendJson(res, 400, { error: 'Enter how many codes (1 to 500).' });
+      db.giftCodes = Array.isArray(db.giftCodes) ? db.giftCodes : [];
+      const seen = new Set(db.giftCodes.map(x => x.code));
+      const codes = [];
+      for (let i = 0; i < count; i++) {
+        const code = makeGiftCode(seen);
+        seen.add(code);
+        db.giftCodes.push({ code, amount, used: false, usedBy: null, createdAt: now(), usedAt: null });
+        codes.push(code);
+      }
+      // Log me sirf ginti aur keemat - code kabhi history me nahi dikhta.
+      logAdmin('GIFT_CODES', count + ' gift codes of ' + amount + ' T Coins generated');
+      saveDb();
+      return sendJson(res, 200, { ok: true, amount, count, codes });
     }
     if (p === '/api/admin/notify-user' && req.method === 'POST') {
       const u = db.users.find(x => x.id === body.userId);

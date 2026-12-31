@@ -124,6 +124,16 @@ canvas{width:100%;height:auto;display:block}
       </div>
       <button id="bonusAllBtn" style="width:100%">Send Bonus to All Users</button>
     </div>
+    <div class="card"><h2>&#127873; Gift Code Generator</h2>
+      <p class="muted" style="margin-bottom:10px">Coin ki keemat aur kitne code chahiye, likh kar Generate dabao. Code yahi dikhenge, copy karke jise chaho bhej do. <strong>History nahi dikhegi</strong> - page refresh karte hi ye list saaf ho jayegi aur purane code yahan kabhi nahi dikhenge, isliye copy pehle kar lena. Ek code sirf ek baar redeem hoga, user ko coin uske Simple Wallet me milega.</p>
+      <div class="row">
+        <input id="giftAmount" type="number" min="1" placeholder="Code ki keemat (T Coins)" style="flex:1">
+        <input id="giftCount" type="number" min="1" max="500" placeholder="Kitne code?" style="flex:1">
+      </div>
+      <button id="giftGenBtn" style="width:100%">Generate Gift Codes</button>
+      <div class="list" id="giftCodeList" style="margin-top:6px"></div>
+      <button class="ghost hidden" id="giftCopyAllBtn" style="width:100%;margin-top:10px">Copy All Codes</button>
+    </div>
     <div class="card"><h2>Instagram Channel Link</h2>
       <p class="muted" style="margin-bottom:10px">Paste any link here - your Instagram channel or any other page. The Instagram ball always shows near the Help ball, and tapping it opens this link in a new tab. If no link is saved, tapping the ball shows Server Down.</p>
       <input id="instaUrl" placeholder="Paste any link - https://www.instagram.com/yourname" style="width:100%;margin-bottom:10px">
@@ -385,6 +395,44 @@ $('bonusAllBtn').onclick = async () => {
     $('bonusAllAmount').value = ''; $('bonusAllReason').value = '';
     loadStats(); loadUsers();
   } catch(e){ toast(e.message); }
+};
+/* Gift Code Generator: code sirf generate ke samay yahi dikhte hain.
+   Page refresh = list saaf. Server se purane code kabhi nahi aate. */
+let giftCodesNow = [];
+async function copyText(t){
+  try { await navigator.clipboard.writeText(t); return true; } catch(e){}
+  const ta = document.createElement('textarea');
+  ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch(e){}
+  ta.remove();
+  return ok;
+}
+$('giftGenBtn').onclick = async () => {
+  const amount = Math.floor(Number($('giftAmount').value));
+  const count = Math.floor(Number($('giftCount').value));
+  if(!amount || amount < 1){ toast('Code ki keemat likho (T Coins).'); return; }
+  if(!count || count < 1 || count > 500){ toast('Kitne code chahiye, 1 se 500 ke beech likho.'); return; }
+  const btn = $('giftGenBtn'); btn.disabled = true;
+  try {
+    const d = await post('/api/admin/gift-codes/generate', {amount, count});
+    giftCodesNow = d.codes || [];
+    $('giftCodeList').innerHTML = giftCodesNow.map(c =>
+      '<div><span style="font-family:monospace;font-weight:800;letter-spacing:1px">' + c + '</span>' +
+      '<span class="muted">' + d.amount + ' T Coins</span>' +
+      '<button class="small ghost" data-gift-copy="' + c + '">Copy</button></div>').join('');
+    $('giftCopyAllBtn').classList.toggle('hidden', !giftCodesNow.length);
+    document.querySelectorAll('[data-gift-copy]').forEach(b => {
+      b.onclick = async () => { toast(await copyText(b.getAttribute('data-gift-copy')) ? 'Code copy ho gaya.' : 'Copy nahi hua, code haath se likh lo.'); };
+    });
+    toast(giftCodesNow.length + ' gift code ban gaye. Copy kar lo, refresh par list saaf ho jayegi.');
+  } catch(e){ toast(e.message); }
+  btn.disabled = false;
+};
+$('giftCopyAllBtn').onclick = async () => {
+  if(!giftCodesNow.length) return;
+  toast(await copyText(giftCodesNow.join('\n')) ? 'Saare code copy ho gaye.' : 'Copy nahi hua, code haath se likh lo.');
 };
 const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const when = t => new Date(t).toLocaleString();
