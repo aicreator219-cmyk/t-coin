@@ -1610,11 +1610,90 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
   .chicken-bird{transition:none}
 }
 
+
+/* ===== updated11: saaf game page, info 3D box, liquid button, sticky back ===== */
+/* ek hi back button, wallet ki tarah chipka rahe */
+.top-back-bar{position:sticky;top:8px;z-index:12;pointer-events:none}
+.top-back-bar .back-btn{pointer-events:auto;box-shadow:0 8px 20px rgba(82,28,50,.22),inset 0 1px 0 rgba(255,255,255,.9)}
+body.has-back .game-wallet{top:60px}
+/* hero chhota: naam bada, ek chhoti line, game turant dikhe */
+.theme-bigsmall .game-hero,#section-coinflip .game-hero,#section-dice .game-hero,
+#section-numberguess .game-hero,#section-treasure .game-hero,#section-tower .game-hero,
+#section-plinko .game-hero,#section-rps .game-hero,#section-mines .game-hero,
+#section-quizduel .game-hero,#section-chicken .game-hero{padding:13px 15px;margin-bottom:12px}
+.theme-bigsmall .gh-ic,#section-coinflip .gh-ic,#section-dice .gh-ic,#section-numberguess .gh-ic,
+#section-treasure .gh-ic,#section-tower .gh-ic,#section-plinko .gh-ic,#section-rps .gh-ic,
+#section-mines .gh-ic,#section-quizduel .gh-ic,#section-chicken .gh-ic{
+  flex-basis:52px;width:52px;height:52px;font-size:25px}
+.theme-bigsmall .gh-name,#section-coinflip .gh-name,#section-dice .gh-name,#section-numberguess .gh-name,
+#section-treasure .gh-name,#section-tower .gh-name,#section-plinko .gh-name,#section-rps .gh-name,
+#section-mines .gh-name,#section-quizduel .gh-name,#section-chicken .gh-name{font-size:23px}
+.game-hero .gh-sub{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* game ke neeche do chhote 3D box */
+.game-info-boxes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.info-box3d{border-radius:16px;overflow:hidden;color:#fff;
+  background:linear-gradient(160deg,rgba(255,255,255,.24),rgba(255,255,255,.06) 42%,rgba(0,0,0,.42));
+  border:1.5px solid rgba(255,255,255,.42);
+  box-shadow:0 12px 24px rgba(0,0,0,.38),inset 0 2px 0 rgba(255,255,255,.55),
+    inset 0 -12px 20px rgba(0,0,0,.42),inset 3px 0 8px rgba(255,255,255,.14);
+  transform:perspective(520px) rotateX(3deg);transform-origin:50% 100%}
+.info-box3d.open{grid-column:1/-1;transform:none}
+.info-box-head{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  background:none;color:#ffe9a8;font-size:15px;font-weight:900;letter-spacing:.4px;
+  padding:14px 15px;cursor:pointer;text-shadow:0 2px 6px rgba(0,0,0,.55);text-align:left}
+.info-chevron{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 32% 26%,#fff8dc,#f6d365 55%,#b8860b);color:#4a3200;font-size:15px;
+  box-shadow:0 4px 10px rgba(0,0,0,.4),inset 0 -3px 5px rgba(122,84,0,.5);transition:transform .25s ease}
+.info-box3d.open .info-chevron{transform:rotate(180deg)}
+.info-box-body{display:none;padding:0 16px 15px;font-size:14px;line-height:1.5}
+.info-box3d.open .info-box-body{display:block;animation:boxIn .3s ease both}
+.info-box-body ol,.info-box-body ul{padding-left:20px}
+.info-box-body li{margin:5px 0;text-shadow:0 1px 4px rgba(0,0,0,.45)}
+body.vip .info-box3d{border-color:#e3b505;box-shadow:0 12px 26px rgba(184,134,11,.5),inset 0 2px 0 rgba(255,255,255,.7),inset 0 -12px 20px rgba(0,0,0,.4)}
+body.vvip .info-box3d{border-color:#38bdf8;box-shadow:0 12px 26px rgba(2,132,199,.5),inset 0 2px 0 rgba(255,255,255,.7),inset 0 -12px 20px rgba(0,0,0,.4)}
+body.vvvip .info-box3d{border-color:#a78bfa;box-shadow:0 12px 26px rgba(109,40,217,.55),inset 0 2px 0 rgba(255,255,255,.7),inset 0 -12px 20px rgba(0,0,0,.4)}
+body.legend .info-box3d{border-color:rgba(246,211,101,.7);background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(0,0,0,.6))}
+html.dark .info-box3d{border-color:rgba(255,255,255,.35)}
+/* liquid fill: bade button ke andar leher wala rang */
+.liquid-btn{position:relative;overflow:hidden;isolation:isolate;
+  --liq-light:#a85b7c;--liq-fill:#6d2438;--liq-deep:#521C32;--liq-ink:#fff;
+  background:linear-gradient(180deg,var(--liq-light),var(--liq-fill) 58%,var(--liq-deep))!important;
+  color:var(--liq-ink)!important}
+.liquid-green{--liq-light:#4ade9e;--liq-fill:#188B59;--liq-deep:#0a5434}
+.liquid-red{--liq-light:#ffb3b8;--liq-fill:#D94A50;--liq-deep:#8f1d23}
+.liquid-gold{--liq-light:#fff3b0;--liq-fill:#f6d365;--liq-deep:#b8860b;--liq-ink:#4a3200}
+body.vip .liquid-theme{--liq-light:#fff3b0;--liq-fill:#e3b505;--liq-deep:#8a6d00;--liq-ink:#2e2200}
+body.vvip .liquid-theme{--liq-light:#b8f1ff;--liq-fill:#38bdf8;--liq-deep:#0369a1}
+body.vvvip .liquid-theme{--liq-light:#c4b5fd;--liq-fill:#7c3aed;--liq-deep:#4c1d95}
+body.legend .liquid-theme{--liq-light:#fff3b0;--liq-fill:#f6d365;--liq-deep:#8a6d00;--liq-ink:#000}
+.liquid-btn .liquid-label{position:relative;z-index:2;display:inline-block;pointer-events:none;
+  text-shadow:0 1px 5px rgba(0,0,0,.28)}
+.liquid-gold .liquid-label,body.vip .liquid-theme .liquid-label,body.legend .liquid-theme .liquid-label{text-shadow:0 1px 0 rgba(255,248,210,.7)}
+body .btn.liquid-btn::before,body .big-btn.liquid-btn::before,body .small-btn.liquid-btn::before,
+body .ghost.liquid-btn::before,body button.liquid-btn::before{
+  content:''!important;position:absolute;left:-35%;top:36%;width:170%;padding-top:170%;height:auto;
+  border-radius:42% 58% 55% 45%/48% 42% 58% 52%;background:var(--liq-fill);opacity:.5;
+  pointer-events:none;z-index:0;transform:none;animation:liquidWave 7s linear infinite}
+body .btn.liquid-btn::after,body .big-btn.liquid-btn::after,body .small-btn.liquid-btn::after,
+body .ghost.liquid-btn::after,body button.liquid-btn::after,
+#chickenStartBtn.liquid-btn::after,#chickenStepBtn.liquid-btn::after,#chickenCollectBtn.liquid-btn::after{
+  content:''!important;position:absolute;left:-55%;top:45%;width:195%;padding-top:195%;height:auto;bottom:auto;
+  border-radius:56% 44% 48% 52%/44% 56% 44% 56%;background:var(--liq-deep);opacity:.72;
+  pointer-events:none;z-index:1;transform:none;animation:liquidWaveR 11s linear infinite}
+@keyframes liquidWave{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes liquidWaveR{from{transform:rotate(360deg)}to{transform:rotate(0deg)}}
+.liquid-btn:active{filter:brightness(1.1)}
+@media (prefers-reduced-motion:reduce){
+  body button.liquid-btn::before,body button.liquid-btn::after{animation:none}
+  .info-box3d{transform:none}.info-box3d.open .info-box-body{animation:none}
+  .info-chevron{transition:none}
+}
+
 </style>
 </head>
 <body>
 <div class="toast" id="toast"></div>
-<button id="installBtn" class="hidden" type="button"><span>&#11015;</span> Install App</button>
+<button id="installBtn" class="hidden liquid-btn liquid-gold" type="button"><span>&#11015;</span> Install App</button>
 <div id="iosInstallSheet">
   <div class="sheet">
     <h2 id="iosSheetTitle">Install T COIN on your phone</h2>
@@ -1628,7 +1707,7 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
     <img class="ip-logo logo-img" alt="T COIN">
     <h2>Install T COIN App</h2>
     <p>Play all 11 games faster, right from your home screen. One tap to open, no link needed.</p>
-    <button class="ip-install" id="installPopupBtn" type="button">Install Now</button>
+    <button class="ip-install liquid-btn liquid-gold" id="installPopupBtn" type="button">Install Now</button>
   </div>
 </div>
 <div id="confettiBox"></div>
@@ -1691,7 +1770,7 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
     <div class="legend-strip" onclick="showMainPage('membership')">&#9819; LEGEND 1999 &mdash; <span>30 DAYS = 10,000 COIN EK SAATH!</span></div>
     <div class="game-wallet" data-wallet="bigsmall"><div><div class="gw-lbl">&#128179; My Wallet</div><div><span class="gw-amt wallet-amt">0</span> <span class="gw-unit">T Coins</span></div></div><span class="wallet-delta"></span></div>
     <div class="card theme-bigsmall">
-      <div class="game-hero hero-bigsmall"><div class="gh-ic">&#9650;&#9660;</div><div class="gh-txt"><div class="gh-name">BIG &amp; SMALL</div><div class="gh-sub">New round every 1 minute. Pick a side before the timer ends.</div></div><div class="pay-badge">Win 2x</div></div><div class="how-box"><div class="how-title">How to Play</div><div class="how-steps"><div class="how-step"><b>1</b>Choose coins</div><div class="how-step"><b>2</b>Tap BIG or SMALL</div><div class="how-step"><b>3</b>Result in 1 minute</div></div></div><div class="detail-row"><div class="detail-box"><div class="db-num">2x</div><div class="db-lbl">Win Pays</div></div><div class="detail-box"><div class="db-num">50/50</div><div class="db-lbl">Chance</div></div><div class="detail-box"><div class="db-num">1 Coin</div><div class="db-lbl">Minimum</div></div></div>
+      <div class="game-hero hero-bigsmall"><div class="gh-ic">&#9650;&#9660;</div><div class="gh-txt"><div class="gh-name">BIG &amp; SMALL</div><div class="gh-sub">Pick BIG or SMALL every minute.</div></div><div class="pay-badge">Win 2x</div></div>
       <div class="row" style="align-items:center">
         <div><div class="muted">Round</div><strong id="roundId">-</strong></div>
         <div class="timer" id="timer">1:00</div>
@@ -1701,15 +1780,15 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
       <input id="betAmount" type="number" min="1" value="1" inputmode="numeric">
       <p class="muted" style="margin:-6px 0 12px">Minimum amount: 1 T Coin &middot; Win gets 2x</p>
       <div class="row">
-        <button class="big-btn" id="betBig">BIG</button>
-        <button class="small-btn" id="betSmall">SMALL</button>
+        <button class="big-btn liquid-btn liquid-green" id="betBig">BIG</button>
+        <button class="small-btn liquid-btn liquid-red" id="betSmall">SMALL</button>
       </div>
       <p class="center muted" style="margin-top:12px">Fair Game Play &middot; 50/50 &middot; Result is locked before the round starts. No bet can change it.</p>
       <p class="center hidden" id="maintNote" style="margin-top:10px;font-weight:700;color:var(--red)">Server Down &mdash; Play Next Game</p>
       <div class="server-down hidden" data-down="bigsmall"></div>
       <p class="center" id="myBet" style="margin-top:8px;font-weight:700;color:var(--maroon)"></p>
       <div class="chosen-box" id="chosen-bigsmall"></div>
-      <div class="pick-detail" id="detail-bigsmall"></div>
+      <div class="pick-detail" id="detail-bigsmall"></div><div class="game-info-boxes" data-info="bigsmall"><div class="info-box3d"><button class="info-box-head" type="button" aria-expanded="false" onclick="toggleInfoBox(this)"><span>How to Play</span><span class="info-chevron">&#9662;</span></button><div class="info-box-body"><ol><li>Choose coins</li><li>Tap BIG or SMALL</li><li>Result in 1 minute</li></ol></div></div><div class="info-box3d"><button class="info-box-head" type="button" aria-expanded="false" onclick="toggleInfoBox(this)"><span>Rules</span><span class="info-chevron">&#9662;</span></button><div class="info-box-body"><ul><li>New round every 1 minute.</li><li>Win pays 2x.</li><li>Chance is 50/50.</li><li>Minimum amount is 1 T Coin.</li><li>Result is locked before the round starts. No bet can change it.</li></ul></div></div></div>
     </div>
 
     <div class="card game-history">
@@ -1741,7 +1820,7 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
       <p class="muted">Play 5 days in a row to get +10 T Coins.</p>
       <div class="progress"><i id="dayBar" style="width:0%"></i></div>
       <p class="muted" id="dayText">Progress: 0/5 days</p>
-      <button class="btn" id="claimDay" style="margin-top:10px" disabled>Claim +10 T Coins</button>
+      <button class="btn liquid-btn liquid-gold" id="claimDay" style="margin-top:10px" disabled>Claim +10 T Coins</button>
       <p class="muted" style="margin-top:14px">Win Streak Bonus: 3 wins in a row = +5, 10 wins = +20, 15 wins = +500 T Coins (auto-credited).</p>
     </div>
     <div class="card">
@@ -1756,14 +1835,10 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
 
   <!-- GAME PAGE: Coin Flip -->
   <main id="page-game-coinflip" class="hidden">
-    <div class="game-page-head">
-      <button class="back-btn" onclick="closeGame()">&larr; Back</button>
-      <h2>Coin Flip</h2>
-    </div>
 
     <div class="game-wallet" data-wallet="coinflip"><div><div class="gw-lbl">&#128179; My Wallet</div><div><span class="gw-amt wallet-amt">0</span> <span class="gw-unit">T Coins</span></div></div><span class="wallet-delta"></span></div>
     <div class="card" id="section-coinflip">
-      <div class="game-hero hero-coinflip"><div class="gh-ic">&#129689;</div><div class="gh-txt"><div class="gh-name">Coin Flip</div><div class="gh-sub">Pick HEAD or TAIL. Play any time, no waiting for a round.</div></div><div class="pay-badge">Win 2x</div></div><div class="how-box"><div class="how-title">How to Play</div><div class="how-steps"><div class="how-step"><b>1</b>Pick HEAD or TAIL</div><div class="how-step"><b>2</b>Choose coins</div><div class="how-step"><b>3</b>Tap FLIP</div></div></div><div class="detail-row"><div class="detail-box"><div class="db-num">2x</div><div class="db-lbl">Win Pays</div></div><div class="detail-box"><div class="db-num">50/50</div><div class="db-lbl">Chance</div></div><div class="detail-box"><div class="db-num">Instant</div><div class="db-lbl">Result</div></div></div>
+      <div class="game-hero hero-coinflip"><div class="gh-ic">&#129689;</div><div class="gh-txt"><div class="gh-name">Coin Flip</div><div class="gh-sub">Pick HEAD or TAIL, flip instantly.</div></div><div class="pay-badge">Win 2x</div></div>
       <div class="game-body" data-game="coinflip">
         <div class="coin-wrap"><div class="coin" id="coinFace">T COIN</div></div>
         <div class="pick-row" id="coinPicks">
@@ -1773,12 +1848,12 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
         <div class="chips" data-chips="coinAmount"></div>
         <input id="coinAmount" type="number" min="1" value="1" inputmode="numeric">
         <p class="muted" style="margin:-6px 0 12px">Minimum amount: 1 T Coin &middot; Correct side wins 2x</p>
-        <button class="btn" id="flipBtn">FLIP</button>
+        <button class="btn liquid-btn liquid-green" id="flipBtn">FLIP</button>
         <p class="center" id="coinResult" style="margin-top:10px;font-weight:700"></p>
         <div class="chosen-box" id="chosen-coinflip"></div>
         <div class="pick-detail" id="detail-coinflip"></div>
       </div>
-      <div class="server-down hidden" data-down="coinflip"></div>
+      <div class="server-down hidden" data-down="coinflip"></div><div class="game-info-boxes" data-info="coinflip"><div class="info-box3d"><button class="info-box-head" type="button" aria-expanded="false" onclick="toggleInfoBox(this)"><span>How to Play</span><span class="info-chevron">&#9662;</span></button><div class="info-box-body"><ol><li>Pick HEAD or TAIL</li><li>Choose coins</li><li>Tap FLIP</li></ol></div></div><div class="info-box3d"><button class="info-box-head" type="button" aria-expanded="false" onclick="toggleInfoBox(this)"><span>Rules</span><span class="info-chevron">&#9662;</span></button><div class="info-box-body"><ul><li>Correct side wins 2x.</li><li>Chance is 50/50.</li><li>Result is instant.</li><li>Minimum amount is 1 T Coin.</li></ul></div></div></div>
     </div>
     <div class="card game-history">
       <h2>Coin Flip &mdash; My Last 10 Games</h2>
@@ -1788,14 +1863,10 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
 
   <!-- GAME PAGE: Dice Roll -->
   <main id="page-game-dice" class="hidden">
-    <div class="game-page-head">
-      <button class="back-btn" onclick="closeGame()">&larr; Back</button>
-      <h2>Dice Roll</h2>
-    </div>
 
     <div class="game-wallet" data-wallet="dice"><div><div class="gw-lbl">&#128179; My Wallet</div><div><span class="gw-amt wallet-amt">0</span> <span class="gw-unit">T Coins</span></div></div><span class="wallet-delta"></span></div>
     <div class="card" id="section-dice">
-      <div class="game-hero hero-dice"><div class="gh-ic">&#127922;</div><div class="gh-txt"><div class="gh-name">Dice Roll</div><div class="gh-sub">Pick 1, 2 or 3. The dice shows only 1, 2 or 3.</div></div><div class="pay-badge">Win 3x</div></div><div class="how-box"><div class="how-title">How to Play</div><div class="how-steps"><div class="how-step"><b>1</b>Pick 1, 2 or 3</div><div class="how-step"><b>2</b>Choose coins</div><div class="how-step"><b>3</b>Tap ROLL</div></div></div><div class="detail-row"><div class="detail-box"><div class="db-num">3x</div><div class="db-lbl">Win Pays</div></div><div class="detail-box"><div class="db-num">1 in 3</div><div class="db-lbl">Chance</div></div><div class="detail-box"><div class="db-num">Instant</div><div class="db-lbl">Result</div></div></div>
+      <div class="game-hero hero-dice"><div class="gh-ic">&#127922;</div><div class="gh-txt"><div class="gh-name">Dice Roll</div><div class="gh-sub">Pick 1, 2 or 3 and roll.</div></div><div class="pay-badge">Win 3x</div></div>
       <div class="game-body" data-game="dice">
         <div class="dice-wrap"><div class="dice" id="diceFace"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
         <div class="pick-row" id="dicePicks">
@@ -1806,12 +1877,12 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
         <div class="chips" data-chips="diceAmount"></div>
         <input id="diceAmount" type="number" min="1" value="1" inputmode="numeric">
         <p class="muted" style="margin:-6px 0 12px">Minimum amount: 1 T Coin &middot; Correct number wins 3x</p>
-        <button class="btn" id="rollBtn">ROLL</button>
+        <button class="btn liquid-btn liquid-green" id="rollBtn">ROLL</button>
         <p class="center" id="diceResult" style="margin-top:10px;font-weight:700"></p>
         <div class="chosen-box" id="chosen-dice"></div>
         <div class="pick-detail" id="detail-dice"></div>
       </div>
-      <div class="server-down hidden" data-down="dice"></div>
+      <div class="server-down hidden" data-down="dice"></div><div class="game-info-boxes" data-info="dice"><div class="info-box3d"><button class="info-box-head" type="button" aria-expanded="false" onclick="toggleInfoBox(this)"><span>How to Play</span><span class="info-chevron">&#9662;</span></button><div class="info-box-body"><ol><li>Pick 1, 2 or 3</li><li>Choose coins</li><li>Tap ROLL</li></ol></div></div><div class="info-box3d"><button class="info-box-head" type="button" aria-expanded="false" onclick="toggleInfoBox(this)"><span>Rules</span><span class="info-chevron">&#9662;</span></button><div class="info-box-body"><ul><li>Dice shows only 1, 2 or 3.</li><li>Correct number wins 3x.</li><li>Chance is 1 in 3.</li><li>Result is instant.</li><li>Minimum amount is 1 T Coin.</li></ul></div></div></div>
     </div>
     <div class="card game-history">
       <h2>Dice Roll &mdash; My Last 10 Games</h2>
@@ -1821,14 +1892,10 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
 
   <!-- GAME PAGE: Number Guess -->
   <main id="page-game-numberguess" class="hidden">
-    <div class="game-page-head">
-      <button class="back-btn" onclick="closeGame()">&larr; Back</button>
-      <h2>Number Guess</h2>
-    </div>
 
     <div class="game-wallet" data-wallet="numberguess"><div><div class="gw-lbl">&#128179; My Wallet</div><div><span class="gw-amt wallet-amt">0</span> <span class="gw-unit">T Coins</span></div></div><span class="wallet-delta"></span></div>
     <div class="card" id="section-numberguess">
-      <div class="game-hero hero-numberguess"><div class="gh-ic ng-ic"><svg class="ng-logo" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50.0" cy="13.0" r="10.5" class="ng-dot"/><text x="50.0" y="16.2" class="ng-num">1</text><circle cx="71.7" cy="20.1" r="10.5" class="ng-dot"/><text x="71.7" y="23.3" class="ng-num">2</text><circle cx="85.2" cy="38.6" r="10.5" class="ng-dot"/><text x="85.2" y="41.8" class="ng-num">3</text><circle cx="85.2" cy="61.4" r="10.5" class="ng-dot"/><text x="85.2" y="64.6" class="ng-num">4</text><circle cx="71.7" cy="79.9" r="10.5" class="ng-dot"/><text x="71.7" y="83.1" class="ng-num">5</text><circle cx="50.0" cy="87.0" r="10.5" class="ng-dot"/><text x="50.0" y="90.2" class="ng-num">6</text><circle cx="28.3" cy="79.9" r="10.5" class="ng-dot"/><text x="28.3" y="83.1" class="ng-num">7</text><circle cx="14.8" cy="61.4" r="10.5" class="ng-dot"/><text x="14.8" y="64.6" class="ng-num">8</text><circle cx="14.8" cy="38.6" r="10.5" class="ng-dot"/><text x="14.8" y="41.8" class="ng-num">9</text><circle cx="28.3" cy="20.1" r="10.5" class="ng-dot"/><text x="28.3" y="23.3" class="ng-num">10</text><circle cx="50" cy="50" r="21" class="ng-core"/><text x="50" y="59" class="ng-q">?</text></svg></div><div class="gh-txt"><div class="gh-name">Number Guess</div><div class="gh-sub">One number from 1 to 10 every round. Exact number wins big.</div></div><div class="pay-badge">Win 10x</div></div><div class="how-box"><div class="how-title">How to Play</div><div class="how-steps"><div class="how-step"><b>1</b>Pick a number 1-10</div><div class="how-step"><b>2</b>Choose coins</div><div class="how-step"><b>3</b>Result in 2 minutes</div></div></div><div class="detail-row"><div class="detail-box"><div class="db-num">10x</div><div class="db-lbl">Win Pays</div></div><div class="detail-box"><div class="db-num">1 in 10</div><div class="db-lbl">Chance</div></div><div class="detail-box"><div class="db-num">1 Coin</div><div class="db-lbl">Minimum</div></div></div>
+      <div class="game-hero hero-numberguess"><div class="gh-ic ng-ic"><svg class="ng-logo" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50.0" cy="13.0" r="10.5" class="ng-dot"/><text x="50.0" y="16.2" class="ng-num">1</text><circle cx="71.7" cy="20.1" r="10.5" class="ng-dot"/><text x="71.7" y="23.3" class="ng-num">2</text><circle cx="85.2" cy="38.6" r="10.5" class="ng-dot"/><text x="85.2" y="41.8" class="ng-num">3</text><circle cx="85.2" cy="61.4" r="10.5" class="ng-dot"/><text x="85.2" y="64.6" class="ng-num">4</text><circle cx="71.7" cy="79.9" r="10.5" class="ng-dot"/><text x="71.7" y="83.1" class="ng-num">5</text><circle cx="50.0" cy="87.0" r="10.5" class="ng-dot"/><text x="50.0" y="90.2" class="ng-num">6</text><circle cx="28.3" cy="79.9" r="10.5" class="ng-dot"/><text x="28.3" y="83.1" class="ng-num">7</text><circle cx="14.8" cy="61.4" r="10.5" class="ng-dot"/><text x="14.8" y="64.6" class="ng-num">8</text><circle cx="14.8" cy="38.6" r="10.5" class="ng-dot"/><text x="14.8" y="41.8" class="ng-num">9</text><circle cx="28.3" cy="20.1" r="10.5" class="ng-dot"/><text x="28.3" y="23.3" class="ng-num">10</text><circle cx="50" cy="50" r="21" class="ng-core"/><text x="50" y="59" class="ng-q">?</text></svg></div><div class="gh-txt"><div class="gh-name">Number Guess</div><div class="gh-sub">Guess the exact number, win 10x.</div></div><div class="pay-badge">Win 10x</div></div>
       <div class="game-body" data-game="numberguess">
         <div class="row" style="align-items:center">
           <div><div class="muted">Round</div><strong id="numRoundId">-</strong></div>
@@ -1839,14 +1906,14 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
         <div class="chips" data-chips="numAmount"></div>
         <input id="numAmount" type="number" min="1" value="1" inputmode="numeric">
         <p class="muted" style="margin:-6px 0 12px">Minimum amount: 1 T Coin &middot; Exact number wins 10x</p>
-        <button class="btn" id="numBetBtn">Place Bet</button>
+        <button class="btn liquid-btn liquid-green" id="numBetBtn">Place Bet</button>
         <p class="center" id="myNumBet" style="margin-top:8px;font-weight:700;color:var(--maroon)"></p>
         <div class="chosen-box" id="chosen-numberguess"></div>
         <div class="pick-detail" id="detail-numberguess"></div>
         <h2 style="margin-top:16px">Last 10 Numbers</h2>
         <div class="results" id="lastNumbers"></div>
       </div>
-      <div class="server-down hidden" data-down="numberguess"></div>
+      <div class="server-down hidden" data-down="numberguess"></div><div class="game-info-boxes" data-info="numberguess"><div class="info-box3d"><button class="info-box-head" type="button" aria-expanded="false" onclick="toggleInfoBox(this)"><span>How to Play</span><span class="info-chevron">&#9662;</span></button><div class="info-box-body"><ol><li>Pick a number 1-10</li><li>Choose coins</li><li>Result in 2 minutes</li></ol></div></div><div class="info-box3d"><button class="info-box-head" type="button" aria-expanded="false" onclick="toggleInfoBox(this)"><span>Rules</span><span class="info-chevron">&#9662;</span></button><div class="info-box-body"><ul><li>One number from 1 to 10 every round.</li><li>Exact number wins 10x.</li><li>Chance is 1 in 10.</li><li>Minimum amount is 1 T Coin.</li></ul></div></div></div>
     </div>
     <div class="card game-history">
       <h2>Number Guess &mdash; My Last 10 Games</h2>
@@ -1856,25 +1923,21 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
 
   <!-- GAME PAGE: Treasure Box -->
   <main id="page-game-treasure" class="hidden">
-    <div class="game-page-head">
-      <button class="back-btn" onclick="closeGame()">&larr; Back</button>
-      <h2>Treasure Box</h2>
-    </div>
     <div class="game-wallet" data-wallet="treasure"><div><div class="gw-lbl">&#128179; My Wallet</div><div><span class="gw-amt wallet-amt">0</span> <span class="gw-unit">T Coins</span></div></div><span class="wallet-delta"></span></div>
     <div class="card" id="section-treasure">
-      <div class="game-hero hero-treasure"><div class="gh-ic">&#128230;</div><div class="gh-txt"><div class="gh-name">Treasure Box</div><div class="gh-sub">10 boxes. 3 hide treasure, 7 hide a bomb. Open only one box.</div></div><div class="pay-badge">Win 3x</div></div><div class="how-box"><div class="how-title">How to Play</div><div class="how-steps"><div class="how-step"><b>1</b>Choose coins</div><div class="how-step"><b>2</b>Tap one box</div><div class="how-step"><b>3</b>Treasure wins 3x</div></div></div><div class="detail-row"><div class="detail-box"><div class="db-num">3x</div><div class="db-lbl">Win Pays</div></div><div class="detail-box"><div class="db-num">3 in 10</div><div class="db-lbl">Chance</div></div><div class="detail-box"><div class="db-num">Instant</div><div class="db-lbl">Result</div></div></div>
+      <div class="game-hero hero-treasure"><div class="gh-ic">&#128230;</div><div class="gh-txt"><div class="gh-name">Treasure Box</div><div class="gh-sub">Open one box. Find the treasure.</div></div><div class="pay-badge">Win 3x</div></div>
       <div class="game-body" data-game="treasure">
         <div class="chips" data-chips="treasureAmount"></div>
         <input id="treasureAmount" type="number" min="1" value="1" inputmode="numeric">
         <p class="muted" style="margin:-6px 0 4px">Minimum amount: 1 T Coin &middot; Treasure wins 3x, bomb loses</p>
         <div class="treasure-grid" id="treasureGrid"></div>
-        <button class="btn" id="treasureBtn">Tap a Box to Open</button>
+        <button class="btn liquid-btn liquid-green" id="treasureBtn">Tap a Box to Open</button>
         <p class="center" id="treasureResult" style="margin-top:10px;font-weight:700"></p>
-        <button class="btn play-again-btn hidden" id="treasureAgainBtn" style="width:100%">&#9654; Play Again</button>
+        <button class="btn play-again-btn hidden liquid-btn liquid-green" id="treasureAgainBtn" style="width:100%">&#9654; Play Again</button>
         <div class="chosen-box" id="chosen-treasure"></div>
         <div class="pick-detail" id="detail-treasure"></div>
       </div>
-      <div class="server-down hidden" data-down="treasure"></div>
+      <div class="server-down hidden" data-down="treasure"></div><div class="game-info-boxes" data-info="treasure"><div class="info-box3d"><button class="info-box-head" type="button" aria-expanded="false" onclick="toggleInfoBox(this)"><span>How to Play</span><span class="info-chevron">&#9662;</span></button><div class="info-box-body"><ol><li>Choose coins</li><li>Tap one box</li><li>Treasure wins 3x</li></ol></div></div><div class="info-box3d"><button class="info-box-head" type="button" aria-expanded="false" onclick="toggleInfoBox(this)"><span>Rules</span><span class="info-chevron">&#9662;</span></button><div class="info-box-body"><ul><li>10 boxes hide 3 treasure and 7 bombs.</li><li>Open only one box.</li><li>Treasure wins 3x, bomb loses.</li><li>Result is instant.</li><li>Minimum amount is 1 T Coin.</li></ul></div></div></div>
     </div>
     <div class="card game-history">
       <h2>Treasure Box &mdash; My Last 10 Games</h2>
@@ -1885,30 +1948,23 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
 
   <!-- GAME PAGE: Tower Building -->
   <main id="page-game-tower" class="hidden">
-    <div class="game-page-head">
-      <button class="back-btn" onclick="closeGame()">&larr; Back</button>
-      <h2>Tower Building</h2>
-    </div>
     <div class="game-wallet" data-wallet="tower"><div><div class="gw-lbl">&#128179; My Wallet</div><div><span class="gw-amt wallet-amt">0</span> <span class="gw-unit">T Coins</span></div></div><span class="wallet-delta"></span></div>
     <div class="card" id="section-tower">
-      <div class="game-hero hero-tower"><div class="gh-ic">&#127970;</div><div class="gh-txt"><div class="gh-name">Tower Building</div><div class="gh-sub">Tap to place the moving block. Overhang is cut. Miss and the tower falls.</div></div><div class="pay-badge">Up to 10x</div></div><div class="how-box"><div class="how-title">How to Play</div><div class="how-steps"><div class="how-step"><b>1</b>Choose coins, start</div><div class="how-step"><b>2</b>Tap to place block</div><div class="how-step"><b>3</b>Collect your prize</div></div></div>
-      <div class="pay-table">
-        <div><b>1x</b>3 floors</div><div><b>2x</b>5 floors</div><div><b>3x</b>10 floors</div>
-        <div><b>5x</b>15 floors</div><div><b>10x</b>20 floors</div><div><b>0</b>Miss = lose entry</div>
-      </div>
+      <div class="game-hero hero-tower"><div class="gh-ic">&#127970;</div><div class="gh-txt"><div class="gh-name">Tower Building</div><div class="gh-sub">Place blocks. Build higher, win more.</div></div><div class="pay-badge">Up to 10x</div></div>
+
       <div class="game-body" data-game="tower">
         <div class="chips" data-chips="towerAmount"></div>
         <input id="towerAmount" type="number" min="1" value="1" inputmode="numeric">
         <p class="muted" style="margin:-6px 0 4px">Minimum amount: 1 T Coin &middot; Collect any time to lock your prize</p>
         <div class="tower-stage" id="towerStage"><div class="tower-floors" id="towerFloors">Floors: 0</div></div>
-        <button class="btn" id="towerStartBtn">Start Building</button>
-        <button class="btn hidden" id="towerPlaceBtn">Place Block</button>
-        <button class="btn hidden" id="towerCollectBtn" style="margin-top:10px">Collect Prize</button>
+        <button class="btn liquid-btn liquid-green" id="towerStartBtn">Start Building</button>
+        <button class="btn hidden liquid-btn liquid-green" id="towerPlaceBtn">Place Block</button>
+        <button class="btn hidden liquid-btn liquid-gold" id="towerCollectBtn" style="margin-top:10px">Collect Prize</button>
         <p class="center" id="towerResult" style="margin-top:10px;font-weight:700"></p>
         <div class="chosen-box" id="chosen-tower"></div>
         <div class="pick-detail" id="detail-tower"></div>
       </div>
-      <div class="server-down hidden" data-down="tower"></div>
+      <div class="server-down hidden" data-down="tower"></div><div class="game-info-boxes" data-info="tower"><div class="info-box3d"><button class="info-box-head" type="button" aria-expanded="false" onclick="toggleInfoBox(this)"><span>How to Play</span><span class="info-chevron">&#9662;</span></button><div class="info-box-body"><ol><li>Choose coins, start</li><li>Tap to place block</li><li>Collect your prize</li></ol></div></div><div class="info-box3d"><button class="info-box-head" type="button" aria-expanded="false" onclick="toggleInfoBox(this)"><span>Rules</span><span class="info-chevron">&#9662;</span></button><div class="info-box-body"><ul><li>3 floors pay 1x, 5 floors pay 2x.</li><li>10 floors pay 3x, 15 floors pay 5x.</li><li>20 floors pay 10x.</li><li>Miss and you lose the entry.</li><li>Collect any time to lock your prize.</li></ul></div></div></div>
     </div>
     <div class="card game-history">
       <h2>Tower Building &mdash; My Last 10 Games</h2>
@@ -1918,24 +1974,20 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
 
   <!-- GAME PAGE: Plinko -->
   <main id="page-game-plinko" class="hidden">
-    <div class="game-page-head">
-      <button class="back-btn" onclick="closeGame()">&larr; Back</button>
-      <h2>Plinko</h2>
-    </div>
     <div class="game-wallet" data-wallet="plinko"><div><div class="gw-lbl">&#128179; My Wallet</div><div><span class="gw-amt wallet-amt">0</span> <span class="gw-unit">T Coins</span></div></div><span class="wallet-delta"></span></div>
     <div class="card" id="section-plinko">
-      <div class="game-hero hero-plinko"><div class="gh-ic">&#128308;</div><div class="gh-txt"><div class="gh-name">Plinko</div><div class="gh-sub">Drop the ball. It bounces on pegs and lands in a prize slot.</div></div><div class="pay-badge">Up to 10x</div></div><div class="how-box"><div class="how-title">How to Play</div><div class="how-steps"><div class="how-step"><b>1</b>Choose coins</div><div class="how-step"><b>2</b>Tap DROP</div><div class="how-step"><b>3</b>Slot prize is yours</div></div></div><div class="detail-row"><div class="detail-box"><div class="db-num">10x</div><div class="db-lbl">Top Prize</div></div><div class="detail-box"><div class="db-num">9</div><div class="db-lbl">Prize Slots</div></div><div class="detail-box"><div class="db-num">Instant</div><div class="db-lbl">Result</div></div></div>
+      <div class="game-hero hero-plinko"><div class="gh-ic">&#128308;</div><div class="gh-txt"><div class="gh-name">Plinko</div><div class="gh-sub">Drop the ball into a prize slot.</div></div><div class="pay-badge">Up to 10x</div></div>
       <div class="game-body" data-game="plinko">
         <div class="chips" data-chips="plinkoAmount"></div>
         <input id="plinkoAmount" type="number" min="1" value="1" inputmode="numeric">
         <p class="muted" style="margin:-6px 0 4px">Minimum amount: 1 T Coin &middot; Edge slots pay 10x, middle slots pay less</p>
         <div class="plinko-board" id="plinkoBoard"></div>
-        <button class="btn" id="plinkoBtn">DROP BALL</button>
+        <button class="btn liquid-btn liquid-green" id="plinkoBtn">DROP BALL</button>
         <p class="center" id="plinkoResult" style="margin-top:10px;font-weight:700"></p>
         <div class="chosen-box" id="chosen-plinko"></div>
         <div class="pick-detail" id="detail-plinko"></div>
       </div>
-      <div class="server-down hidden" data-down="plinko"></div>
+      <div class="server-down hidden" data-down="plinko"></div><div class="game-info-boxes" data-info="plinko"><div class="info-box3d"><button class="info-box-head" type="button" aria-expanded="false" onclick="toggleInfoBox(this)"><span>How to Play</span><span class="info-chevron">&#9662;</span></button><div class="info-box-body"><ol><li>Choose coins</li><li>Tap DROP</li><li>Slot prize is yours</li></ol></div></div><div class="info-box3d"><button class="info-box-head" type="button" aria-expanded="false" onclick="toggleInfoBox(this)"><span>Rules</span><span class="info-chevron">&#9662;</span></button><div class="info-box-body"><ul><li>Ball bounces on pegs into a prize slot.</li><li>There are 9 prize slots.</li><li>Edge slots pay 10x, middle slots pay less.</li><li>Result is instant.</li><li>Minimum amount is 1 T Coin.</li></ul></div></div></div>
     </div>
     <div class="card game-history">
       <h2>Plinko &mdash; My Last 10 Games</h2>
@@ -1946,13 +1998,9 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
 
   <!-- GAME PAGE: Rock Paper Scissors -->
   <main id="page-game-rps" class="hidden">
-    <div class="game-page-head">
-      <button class="back-btn" onclick="closeGame()">&larr; Back</button>
-      <h2>Rock Paper Scissors</h2>
-    </div>
     <div class="game-wallet" data-wallet="rps"><div><div class="gw-lbl">&#128179; My Wallet</div><div><span class="gw-amt wallet-amt">0</span> <span class="gw-unit">T Coins</span></div></div><span class="wallet-delta"></span></div>
     <div class="card" id="section-rps">
-      <div class="game-hero hero-rps"><div class="gh-ic">&#9994;</div><div class="gh-txt"><div class="gh-name">Rock Paper Scissors</div><div class="gh-sub">Rock beats Scissors, Scissors beats Paper, Paper beats Rock.</div></div><div class="pay-badge">Win 2x</div></div><div class="how-box"><div class="how-title">How to Play</div><div class="how-steps"><div class="how-step"><b>1</b>Pick your hand</div><div class="how-step"><b>2</b>Choose coins</div><div class="how-step"><b>3</b>Tap PLAY</div></div></div><div class="detail-row"><div class="detail-box"><div class="db-num">2x</div><div class="db-lbl">Win Pays</div></div><div class="detail-box"><div class="db-num">Draw</div><div class="db-lbl">Coins Back</div></div><div class="detail-box"><div class="db-num">Instant</div><div class="db-lbl">Result</div></div></div>
+      <div class="game-hero hero-rps"><div class="gh-ic">&#9994;</div><div class="gh-txt"><div class="gh-name">Rock Paper Scissors</div><div class="gh-sub">Beat the computer hand.</div></div><div class="pay-badge">Win 2x</div></div>
       <div class="game-body" data-game="rps">
         <div class="rps-stage">
           <div style="text-align:center"><div class="rps-hand mine" id="rpsMyHand">&#9994;</div><p class="muted" style="margin-top:6px">You</p></div>
@@ -1967,12 +2015,12 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
         <div class="chips" data-chips="rpsAmount"></div>
         <input id="rpsAmount" type="number" min="1" value="1" inputmode="numeric">
         <p class="muted" style="margin:-6px 0 12px">Minimum amount: 1 T Coin &middot; Win gets 2x, draw coins come back</p>
-        <button class="btn" id="rpsBtn">PLAY</button>
+        <button class="btn liquid-btn liquid-green" id="rpsBtn">PLAY</button>
         <p class="center" id="rpsResult" style="margin-top:10px;font-weight:700"></p>
         <div class="chosen-box" id="chosen-rps"></div>
         <div class="pick-detail" id="detail-rps"></div>
       </div>
-      <div class="server-down hidden" data-down="rps"></div>
+      <div class="server-down hidden" data-down="rps"></div><div class="game-info-boxes" data-info="rps"><div class="info-box3d"><button class="info-box-head" type="button" aria-expanded="false" onclick="toggleInfoBox(this)"><span>How to Play</span><span class="info-chevron">&#9662;</span></button><div class="info-box-body"><ol><li>Pick your hand</li><li>Choose coins</li><li>Tap PLAY</li></ol></div></div><div class="info-box3d"><button class="info-box-head" type="button" aria-expanded="false" onclick="toggleInfoBox(this)"><span>Rules</span><span class="info-chevron">&#9662;</span></button><div class="info-box-body"><ul><li>Rock beats Scissors, Scissors beats Paper, Paper beats Rock.</li><li>Win pays 2x.</li><li>Draw gives coins back.</li><li>Result is instant.</li><li>Minimum amount is 1 T Coin.</li></ul></div></div></div>
     </div>
     <div class="card game-history">
       <h2>Rock Paper Scissors &mdash; My Last 10 Games</h2>
@@ -1982,14 +2030,10 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
 
   <!-- GAME PAGE: Mines -->
   <main id="page-game-mines" class="hidden">
-    <div class="game-page-head">
-      <button class="back-btn" onclick="closeGame()">&larr; Back</button>
-      <h2>Mines</h2>
-    </div>
     <div class="game-wallet" data-wallet="mines"><div><div class="gw-lbl">&#128179; My Wallet</div><div><span class="gw-amt wallet-amt">0</span> <span class="gw-unit">T Coins</span></div></div><span class="wallet-delta"></span></div>
     <div class="card" id="section-mines">
-      <div class="game-hero hero-mines"><div class="gh-ic">&#128163;</div><div class="gh-txt"><div class="gh-name">Mines</div><div class="gh-sub">Open safe tiles. Every safe tile raises your multiplier. Collect any time - bomb takes the entry.</div></div><div class="pay-badge">Fair Multipliers</div></div>
-      <div class="how-box"><div class="how-title">How to Play</div><div class="how-steps"><div class="how-step"><b>1</b>Choose coins and bombs</div><div class="how-step"><b>2</b>Tap tiles to open</div><div class="how-step"><b>3</b>Collect before a bomb</div></div></div>
+      <div class="game-hero hero-mines"><div class="gh-ic">&#128163;</div><div class="gh-txt"><div class="gh-name">Mines</div><div class="gh-sub">Open safe tiles. Avoid bombs.</div></div><div class="pay-badge">Fair Multipliers</div></div>
+      
       <div class="game-body" data-game="mines">
         <div class="pick-row" id="minesBombPicks">
           <button data-bombs="3" class="on">&#128163; 3 Bombs</button>
@@ -1999,15 +2043,15 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
         <div class="chips" data-chips="minesAmount"></div>
         <input id="minesAmount" type="number" min="1" value="1" inputmode="numeric">
         <p class="muted" style="margin:-6px 0 12px">Minimum amount: 1 T Coin &middot; More bombs = bigger multiplier</p>
-        <button class="btn" id="minesStartBtn">START GAME</button>
+        <button class="btn liquid-btn liquid-green" id="minesStartBtn">START GAME</button>
         <div class="mines-grid" id="minesGrid"></div>
         <p class="center" id="minesStatus" style="font-weight:700;margin:8px 0"></p>
-        <button class="btn hidden" id="minesCollectBtn">COLLECT</button>
+        <button class="btn hidden liquid-btn liquid-gold" id="minesCollectBtn">COLLECT</button>
         <p class="mines-table" id="minesTable" style="margin-top:12px"></p>
         <div class="chosen-box" id="chosen-mines"></div>
         <div class="pick-detail" id="detail-mines"></div>
       </div>
-      <div class="server-down hidden" data-down="mines"></div>
+      <div class="server-down hidden" data-down="mines"></div><div class="game-info-boxes" data-info="mines"><div class="info-box3d"><button class="info-box-head" type="button" aria-expanded="false" onclick="toggleInfoBox(this)"><span>How to Play</span><span class="info-chevron">&#9662;</span></button><div class="info-box-body"><ol><li>Choose coins and bombs</li><li>Tap tiles to open</li><li>Collect before a bomb</li></ol></div></div><div class="info-box3d"><button class="info-box-head" type="button" aria-expanded="false" onclick="toggleInfoBox(this)"><span>Rules</span><span class="info-chevron">&#9662;</span></button><div class="info-box-body"><ul><li>Choose 3, 5 or 10 bombs.</li><li>Every safe tile raises your multiplier.</li><li>Collect any time.</li><li>Bomb takes the entry.</li><li>More bombs mean a bigger multiplier.</li></ul></div></div></div>
     </div>
     <div class="card game-history">
       <h2>Mines &mdash; My Last 10 Games</h2>
@@ -2017,21 +2061,17 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
 
   <!-- GAME PAGE: Quiz Duel -->
   <main id="page-game-quizduel" class="hidden">
-    <div class="game-page-head">
-      <button class="back-btn" onclick="closeGame()">&larr; Back</button>
-      <h2>Quiz Duel</h2>
-    </div>
     <div class="game-wallet" data-wallet="quizduel"><div><div class="gw-lbl">&#128179; My Wallet</div><div><span class="gw-amt wallet-amt">0</span> <span class="gw-unit">T Coins</span></div></div><span class="wallet-delta"></span></div>
     <div class="card" id="section-quizduel">
-      <div class="game-hero hero-quizduel"><div class="gh-ic">&#10067;</div><div class="gh-txt"><div class="gh-name">Quiz Duel</div><div class="gh-sub"><strong>Online Game &mdash; Play with another player.</strong> One GK question, 4 answers, 15 seconds.</div></div><div class="pay-badge">Win 2x</div></div>
-      <div class="how-box"><div class="how-title">How to Play</div><div class="how-steps"><div class="how-step"><b>1</b>Choose coins, find a player</div><div class="how-step"><b>2</b>Answer in 15 seconds</div><div class="how-step"><b>3</b>Correct &amp; faster wins both stakes</div></div></div>
-      <div class="detail-row"><div class="detail-box"><div class="db-num">2x</div><div class="db-lbl">Winner Gets</div></div><div class="detail-box"><div class="db-num">15 sec</div><div class="db-lbl">To Answer</div></div><div class="detail-box"><div class="db-num">Online</div><div class="db-lbl">Vs Real Player</div></div></div>
+      <div class="game-hero hero-quizduel"><div class="gh-ic">&#10067;</div><div class="gh-txt"><div class="gh-name">Quiz Duel</div><div class="gh-sub">Online duel. Faster correct answer wins.</div></div><div class="pay-badge">Win 2x</div></div>
+      
+      
       <div class="game-body" data-game="quizduel">
         <div id="quizLobby">
           <div class="chips" data-chips="quizAmount"></div>
           <input id="quizAmount" type="number" min="1" value="1" inputmode="numeric">
           <p class="muted" style="margin:-6px 0 12px">Minimum amount: 1 T Coin &middot; Both players put equal coins. Both wrong = both stakes lost.</p>
-          <button class="btn" id="quizJoinBtn">FIND ONLINE PLAYER</button>
+          <button class="btn liquid-btn liquid-green" id="quizJoinBtn">FIND ONLINE PLAYER</button>
           <button class="ghost hidden" id="quizCancelBtn" style="width:100%;margin-top:10px">Cancel Search</button>
         </div>
         <div id="quizMatch" class="hidden">
@@ -2045,7 +2085,7 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
         <div class="chosen-box" id="chosen-quizduel"></div>
         <div class="pick-detail" id="detail-quizduel"></div>
       </div>
-      <div class="server-down hidden" data-down="quizduel"></div>
+      <div class="server-down hidden" data-down="quizduel"></div><div class="game-info-boxes" data-info="quizduel"><div class="info-box3d"><button class="info-box-head" type="button" aria-expanded="false" onclick="toggleInfoBox(this)"><span>How to Play</span><span class="info-chevron">&#9662;</span></button><div class="info-box-body"><ol><li>Choose coins, find a player</li><li>Answer in 15 seconds</li><li>Correct &amp; faster wins both stakes</li></ol></div></div><div class="info-box3d"><button class="info-box-head" type="button" aria-expanded="false" onclick="toggleInfoBox(this)"><span>Rules</span><span class="info-chevron">&#9662;</span></button><div class="info-box-body"><ul><li>Online Game &mdash; Play with another player.</li><li>One GK question, 4 answers, 15 seconds.</li><li>Both players put equal coins.</li><li>Winner gets 2x.</li><li>Both wrong means both stakes are lost.</li></ul></div></div></div>
     </div>
     <div class="card game-history">
       <h2>Quiz Duel &mdash; My Last 10 Games</h2>
@@ -2056,31 +2096,27 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
 
   <!-- GAME PAGE: Chicken Road -->
   <main id="page-game-chicken" class="hidden">
-    <div class="game-page-head">
-      <button class="back-btn" onclick="closeGame()">&larr; Back</button>
-      <h2>Chicken Road</h2>
-    </div>
     <div class="game-wallet" data-wallet="chicken"><div><div class="gw-lbl">&#128179; My Wallet</div><div><span class="gw-amt wallet-amt">0</span> <span class="gw-unit">T Coins</span></div></div><span class="wallet-delta"></span></div>
     <div class="card" id="section-chicken">
-      <div class="game-hero hero-chicken"><div class="gh-ic">&#128020;</div><div class="gh-txt"><div class="gh-name">Chicken Road</div><div class="gh-sub">Cross 10 road lanes. Every lane raises your prize. Collect any time - a car hit takes the entry.</div></div><div class="pay-badge">Up to 28x</div></div>
-      <div class="how-box"><div class="how-title">How to Play</div><div class="how-steps"><div class="how-step"><b>1</b>Choose coins, start</div><div class="how-step"><b>2</b>Tap STEP FORWARD</div><div class="how-step"><b>3</b>Collect before a car hits</div></div></div>
-      <div class="detail-row"><div class="detail-box"><div class="db-num">28x</div><div class="db-lbl">Top Prize</div></div><div class="detail-box"><div class="db-num">10</div><div class="db-lbl">Road Lanes</div></div><div class="detail-box"><div class="db-num">Any Time</div><div class="db-lbl">Collect Prize</div></div></div>
+      <div class="game-hero hero-chicken"><div class="gh-ic">&#128020;</div><div class="gh-txt"><div class="gh-name">Chicken Road</div><div class="gh-sub">Cross lanes. Collect before a car hits.</div></div><div class="pay-badge">Up to 28x</div></div>
+      
+      
       <div class="game-body" data-game="chicken">
         <div class="chicken-scene" id="chickenScene"></div>
         <div class="chips" data-chips="chickenAmount"></div>
         <input id="chickenAmount" type="number" min="1" value="1" inputmode="numeric">
         <p class="muted" style="margin:-6px 0 12px">Minimum amount: 1 T Coin &middot; Collect goes to your T Out Coin Wallet</p>
         <div class="chicken-btn-row">
-          <button class="chicken-big-btn" id="chickenStartBtn">&#128020; START GAME</button>
-          <button class="chicken-big-btn hidden" id="chickenStepBtn">&#11014; STEP FORWARD</button>
-          <button class="chicken-big-btn hidden" id="chickenCollectBtn">&#129689; COLLECT</button>
+          <button class="chicken-big-btn liquid-btn liquid-green" id="chickenStartBtn">&#128020; START GAME</button>
+          <button class="chicken-big-btn hidden liquid-btn liquid-green" id="chickenStepBtn">&#11014; STEP FORWARD</button>
+          <button class="chicken-big-btn hidden liquid-btn liquid-gold" id="chickenCollectBtn">&#129689; COLLECT</button>
         </div>
         <p class="center" id="chickenStatus" style="font-weight:800;margin:12px 0 0"></p>
         <p class="chicken-table" id="chickenTable"></p>
         <div class="chosen-box" id="chosen-chicken"></div>
         <div class="pick-detail" id="detail-chicken"></div>
       </div>
-      <div class="server-down hidden" data-down="chicken"></div>
+      <div class="server-down hidden" data-down="chicken"></div><div class="game-info-boxes" data-info="chicken"><div class="info-box3d"><button class="info-box-head" type="button" aria-expanded="false" onclick="toggleInfoBox(this)"><span>How to Play</span><span class="info-chevron">&#9662;</span></button><div class="info-box-body"><ol><li>Choose coins, start</li><li>Tap STEP FORWARD</li><li>Collect before a car hits</li></ol></div></div><div class="info-box3d"><button class="info-box-head" type="button" aria-expanded="false" onclick="toggleInfoBox(this)"><span>Rules</span><span class="info-chevron">&#9662;</span></button><div class="info-box-body"><ul><li>Cross 10 road lanes.</li><li>Every lane raises your prize.</li><li>Top prize is 28x.</li><li>Collect any time to your T Out Coin Wallet.</li><li>A car hit takes the entry.</li></ul></div></div></div>
     </div>
     <div class="card game-history">
       <h2>Chicken Road &mdash; My Last 10 Games</h2>
@@ -2090,7 +2126,7 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
 
   <!-- MEMBERSHIP -->
   <main id="page-membership" class="hidden">
-    <div class="page-head"><button class="back-btn" onclick="goBack()">&larr; Back</button><h2>Membership</h2></div>
+    <div class="page-head"><h2>Membership</h2></div>
     <div class="vip-priority">
       <h2>&#9819; VIP Priority Support</h2>
       <p>Membership members get an admin reply within <strong>10 minutes</strong>. Other users may have to wait a little longer. Membership members are our VIP customers &mdash; instant reply, always.</p>
@@ -2104,7 +2140,7 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
     <div class="card" id="memberStatusCard">
       <h2>My Membership</h2>
       <div class="list" id="memberStatus"></div>
-      <button class="btn hidden" id="claimMember" style="margin-top:12px">Claim Today's T Coins</button>
+      <button class="btn hidden liquid-btn liquid-gold" id="claimMember" style="margin-top:12px">Claim Today's T Coins</button>
     </div>
     <div class="card plan-legend">
       <h2>&#9819; LEGEND 1999</h2>
@@ -2135,7 +2171,7 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
 
   <!-- REFER -->
   <main id="page-refer" class="hidden">
-    <div class="page-head"><button class="back-btn" onclick="goBack()">&larr; Back</button><h2>Refer &amp; Bonus</h2></div>
+    <div class="page-head"><h2>Refer &amp; Bonus</h2></div>
     <div class="bonus-window" id="bonusWindow">
       <h2>&#127873; Bonus</h2>
       <p class="muted">All your bonuses in one place. New bonuses will keep adding here.</p>
@@ -2152,7 +2188,7 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
         <p class="muted">Play 5 days in a row = <strong>+10 T Coins</strong>.</p>
         <div class="progress"><i id="bonusDayBar" style="width:0%"></i></div>
         <p class="muted" id="bonusDayText">Progress: 0/5 days</p>
-        <button class="btn" id="bonusClaimDay" style="margin-top:8px" disabled>Claim +10 T Coins</button>
+        <button class="btn liquid-btn liquid-gold" id="bonusClaimDay" style="margin-top:8px" disabled>Claim +10 T Coins</button>
       </div>
       <div class="bonus-item">
         <h3>Win Streak Bonus</h3>
@@ -2222,7 +2258,7 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
 
   <!-- WALLET -->
   <main id="page-wallet" class="hidden">
-    <div class="page-head"><button class="back-btn" onclick="goBack()">&larr; Back</button><h2>Wallet</h2></div>
+    <div class="page-head"><h2>Wallet</h2></div>
     <div class="card">
       <h2>Wallet</h2>
       <div class="wallet-total"><div class="wt-lbl">Total Balance</div><div class="wt-amt"><span id="walletTotal">0</span> T Coins</div></div>
@@ -2233,8 +2269,8 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
       <p class="muted center" style="margin-bottom:12px">Playing a game uses Simple Wallet first, then T Out Coin Wallet.</p>
       <div class="admin-note hidden" id="adminNote"></div>
       <div class="row">
-        <button class="btn" id="addCoinBtn">Add Coin</button>
-        <button class="ghost" id="tOutBtn">T Out Coin</button>
+        <button class="btn liquid-btn liquid-theme" id="addCoinBtn">Add Coin</button>
+        <button class="ghost liquid-btn liquid-gold" id="tOutBtn">T Out Coin</button>
       </div>
       <p class="muted" style="margin-top:12px">Add Coin sends a request and opens chat with admin. T Out Coin opens chat with admin directly.</p>
     </div>
@@ -2243,13 +2279,13 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
 
   <!-- HISTORY -->
   <main id="page-history" class="hidden">
-    <div class="page-head"><button class="back-btn" onclick="goBack()">&larr; Back</button><h2>History</h2></div>
+    <div class="page-head"><h2>History</h2></div>
     <div class="card"><h2>Game History</h2><div class="list" id="histList"></div></div>
   </main>
 
   <!-- PROFILE -->
   <main id="page-profile" class="hidden">
-    <div class="page-head"><button class="back-btn" onclick="goBack()">&larr; Back</button><h2>Profile</h2></div>
+    <div class="page-head"><h2>Profile</h2></div>
     <div class="card" style="text-align:center">
       <h2>Profile Photo</h2>
       <span class="avatar lg" id="profileAvatar">T</span>
@@ -2310,7 +2346,7 @@ body.legend #section-chicken{background:radial-gradient(circle at 50% -10%,rgba(
   <h2>Add T Coins</h2>
   <div class="admin-note hidden" id="adminNoteModal"></div>
   <input id="addAmount" type="number" min="1" placeholder="How many T Coins?" inputmode="numeric">
-  <button class="btn" id="addSubmit">Send Request &amp; Chat with Admin</button>
+  <button class="btn liquid-btn liquid-theme" id="addSubmit">Send Request &amp; Chat with Admin</button>
   <button class="link" data-close>Cancel</button>
 </div></div>
 
@@ -2858,7 +2894,9 @@ function currentView(){
 }
 function syncTopBack(){
   const bar = $('topBackBar'); if(!bar) return;
-  bar.classList.toggle('hidden', currentView() === 'home');
+  const show = currentView() !== 'home';
+  bar.classList.toggle('hidden', !show);
+  document.body.classList.toggle('has-back', show);
 }
 function goBack(){
   pageStack.pop();
@@ -4436,6 +4474,56 @@ const I18N_HI = {
 'Choose coins, find a player':'कॉइन चुनें, खिलाड़ी खोजें','Correct & faster wins both stakes':'सही और तेज़ जवाब दोनों के कॉइन जीतता है',
 'Winner Gets':'जीतने वाले को मिलेगा','To Answer':'जवाब के लिए','Online':'ऑनलाइन','Vs Real Player':'असली खिलाड़ी से मुक़ाबला',
 'Quiz Duel':'क्विज़ डुएल','Mines':'माइंस',
+'Rules':'नियम',
+'Pick BIG or SMALL every minute.':'हर मिनट BIG या SMALL चुनें।',
+'Pick HEAD or TAIL, flip instantly.':'हेड या टेल चुनें, तुरंत फ्लिप करें।',
+'Pick 1, 2 or 3 and roll.':'1, 2 या 3 चुनें और रोल करें।',
+'Guess the exact number, win 10x.':'सही नंबर सोचें, 10x जीतें।',
+'Open one box. Find the treasure.':'एक बॉक्स खोलें। ख़ज़ाना खोजें।',
+'Place blocks. Build higher, win more.':'ब्लॉक रखें। ऊंचा बनाएं, ज़्यादा जीतें।',
+'Drop the ball into a prize slot.':'गेंद इनाम वाले खाने में गिराएं।',
+'Beat the computer hand.':'कंप्यूटर के हाथ को हराएं।',
+'Open safe tiles. Avoid bombs.':'सुरक्षित खाने खोलें। बम से बचें।',
+'Online duel. Faster correct answer wins.':'ऑनलाइन मुक़ाबला। तेज़ सही जवाब जीतता है।',
+'Cross lanes. Collect before a car hits.':'पट्टियां पार करें। गाड़ी टकराने से पहले इनाम लें।',
+'New round every 1 minute.':'हर 1 मिनट में नया राउंड।',
+'Win pays 2x.':'जीत पर 2x मिलेगा।',
+'Chance is 50/50.':'मौका 50/50 है।',
+'Minimum amount is 1 T Coin.':'कम से कम 1 T Coin लगाना होगा।',
+'Result is locked before the round starts. No bet can change it.':'रिज़ल्ट राउंड शुरू होने से पहले लॉक होता है। कोई बेट उसे बदल नहीं सकती।',
+'Correct side wins 2x.':'सही तरफ पर 2x मिलेगा।',
+'Result is instant.':'रिज़ल्ट तुरंत मिलता है।',
+'Dice shows only 1, 2 or 3.':'पासे पर सिर्फ़ 1, 2 या 3 आता है।',
+'Correct number wins 3x.':'सही नंबर पर 3x मिलेगा।',
+'Chance is 1 in 3.':'मौका 3 में 1 है।',
+'One number from 1 to 10 every round.':'हर राउंड में 1 से 10 का एक नंबर।',
+'Exact number wins 10x.':'सही नंबर पर 10x मिलेगा।',
+'Chance is 1 in 10.':'मौका 10 में 1 है।',
+'10 boxes hide 3 treasure and 7 bombs.':'10 बॉक्स में 3 ख़ज़ाना और 7 बम छिपे हैं।',
+'Open only one box.':'सिर्फ़ एक बॉक्स खोलें।',
+'Treasure wins 3x, bomb loses.':'ख़ज़ाने पर 3x, बम पर हार।',
+'3 floors pay 1x, 5 floors pay 2x.':'3 मंज़िल पर 1x, 5 मंज़िल पर 2x मिलेगा।',
+'10 floors pay 3x, 15 floors pay 5x.':'10 मंज़िल पर 3x, 15 मंज़िल पर 5x मिलेगा।',
+'20 floors pay 10x.':'20 मंज़िल पर 10x मिलेगा।',
+'Miss and you lose the entry.':'चूके तो एंट्री गई।',
+'Collect any time to lock your prize.':'कभी भी इनाम लॉक कर सकते हैं।',
+'Ball bounces on pegs into a prize slot.':'गेंद खूंटों से टकराकर इनाम खाने में गिरती है।',
+'There are 9 prize slots.':'कुल 9 इनाम खाने हैं।',
+'Edge slots pay 10x, middle slots pay less.':'किनारे वाले खाने 10x देते हैं, बीच वाले कम।',
+'Draw gives coins back.':'बराबर पर कॉइन वापस मिलते हैं।',
+'Choose 3, 5 or 10 bombs.':'3, 5 या 10 बम चुनें।',
+'Every safe tile raises your multiplier.':'हर सुरक्षित खाना आपका मल्टीप्लायर बढ़ाता है।',
+'Collect any time.':'कभी भी इनाम ले सकते हैं।',
+'Bomb takes the entry.':'बम पर एंट्री गई।',
+'More bombs mean a bigger multiplier.':'ज़्यादा बम मतलब बड़ा मल्टीप्लायर।',
+'Both players put equal coins.':'दोनों खिलाड़ी बराबर कॉइन लगाते हैं।',
+'Winner gets 2x.':'जीतने वाले को 2x मिलेगा।',
+'Both wrong means both stakes are lost.':'दोनों ग़लत हुए तो दोनों के कॉइन गए।',
+'Cross 10 road lanes.':'10 सड़क पट्टियां पार करें।',
+'Every lane raises your prize.':'हर पट्टी पर इनाम बढ़ता है।',
+'Top prize is 28x.':'सबसे बड़ा इनाम 28x है।',
+'Collect any time to your T Out Coin Wallet.':'कभी भी इनाम T Out Coin Wallet में ले सकते हैं।',
+'A car hit takes the entry.':'गाड़ी टकराई तो एंट्री गई।',
 };
 const I18N_PATTERNS = [
   [/^Progress: (\d+)\/(\d+) days$/, m => 'प्रोग्रेस: ' + m[1] + '/' + m[2] + ' दिन'],
@@ -4740,6 +4828,33 @@ $('forgotReplySend').onclick = async () => {
       if (!isStandalone()) popup.classList.add('open');
     }, 2100);
   }
+})();
+</script>
+
+<script>
+/* updated11: info box khulna-band + liquid button label hamesha upar rahe */
+window.toggleInfoBox = function(head){
+  var box = head.parentElement, wrap = box.parentElement;
+  var willOpen = !box.classList.contains('open');
+  wrap.querySelectorAll('.info-box3d').forEach(function(b){
+    b.classList.remove('open');
+    b.querySelector('.info-box-head').setAttribute('aria-expanded','false');
+  });
+  if(willOpen){ box.classList.add('open'); head.setAttribute('aria-expanded','true'); }
+};
+(function(){
+  function wrapLabel(btn){
+    if(!btn || btn.querySelector(':scope > .liquid-label')) return;
+    var label = document.createElement('span');
+    label.className = 'liquid-label';
+    while(btn.firstChild) label.appendChild(btn.firstChild);
+    btn.appendChild(label);
+  }
+  document.querySelectorAll('.liquid-btn').forEach(function(btn){
+    wrapLabel(btn);
+    new MutationObserver(function(){ wrapLabel(btn); })
+      .observe(btn, {childList:true});
+  });
 })();
 </script>
 </body>
